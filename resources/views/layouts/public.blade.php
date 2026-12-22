@@ -25,7 +25,6 @@
 
     <header x-data="{
                 open: false,
-                portalsOpen: false,
                 scrolled: {{ $isHome ? 'false' : 'true' }},
                 hidden: false,
                 lastY: 0,
@@ -34,7 +33,7 @@
                     @if ($isHome)
                         this.scrolled = y > 40;
                     @endif
-                    if (this.open || this.portalsOpen || y <= 80) {
+                    if (this.open || y <= 80) {
                         this.hidden = false;
                     } else if (y > this.lastY + 6) {
                         this.hidden = true;
@@ -85,7 +84,7 @@
 
                 <!-- Right: QR Portals & Donate Actions -->
                 <div class="hidden lg:flex items-center gap-3 shrink-0">
-                    <div class="relative" @click.outside="portalsOpen = false">
+                    <div class="relative hidden" @click.outside="portalsOpen = false">
                         <button @click="portalsOpen = !portalsOpen" type="button"
                                 class="inline-flex items-center gap-2 px-4 py-3 rounded-[4px] border text-[13px] font-semibold tracking-wide transition"
                                 :class="scrolled
@@ -140,7 +139,7 @@
                 </a>
             @endforeach
 
-            <div class="pt-3 mt-2 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs font-semibold">
+            <div class="hidden">
                 <a href="{{ route('qr.food') }}" class="px-3 py-2.5 rounded-[4px] bg-slate-50 border border-slate-200 text-slate-700 text-center">{{ $home['header']['mobile_food'] }}</a>
                 <a href="{{ route('qr.meds') }}" class="px-3 py-2.5 rounded-[4px] bg-slate-50 border border-slate-200 text-slate-700 text-center">{{ $home['header']['mobile_medicine'] }}</a>
             </div>
