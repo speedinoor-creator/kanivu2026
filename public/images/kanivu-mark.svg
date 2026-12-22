@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none" role="img" aria-label="Kanivu Trust Mark">
+  <defs>
+    <clipPath id="kanivuCircleClip">
+      <circle cx="60" cy="60" r="56" />
+    </clipPath>
+  </defs>
+  <g clip-path="url(#kanivuCircleClip)">
+    <!-- Upper-left soft lavender half -->
+    <circle cx="60" cy="60" r="56" fill="#958BC3" />
+    <!-- Lower-right deep indigo purple half shaped around the caring hand -->
+    <path d="M18 98 C25 84, 34 73, 47 68 C56 64, 65 65, 74 62 C88 57, 102 42, 114 24 L120 120 L18 120 Z" fill="#462E88" />
+    <!-- White caring hand reaching upward and sheltering -->
+    <path d="M22 97 C31 80, 41 66, 54 57 C66 49, 77 45, 86 35 C92 29, 97 22, 101 16 C100 28, 95 40, 86 49 C78 57, 68 60, 58 62 C68 62, 79 60, 88 53 C82 64, 71 71, 58 72 C47 73, 36 81, 24 99 Z" fill="#FFFFFF" />
+    <!-- Subtle inner thumb/palm fold in deep purple -->
+    <path d="M35 83 C43 72, 52 67, 64 65 C70 64, 75 62, 80 59 C72 64, 63 66, 54 68 C45 70, 39 76, 35 83 Z" fill="#462E88" />
+  </g>
+</svg>
+

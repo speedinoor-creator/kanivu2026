@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" fill="none">
+  <rect width="800" height="520" fill="#F5F2FB"/>
+  <circle cx="640" cy="110" r="95" fill="#EDE7F9"/>
+  <circle cx="150" cy="430" r="120" fill="#E9E2F8"/>
+  <rect x="90" y="95" width="620" height="330" rx="24" fill="#FFFFFF" stroke="#DDD4F2" stroke-width="2"/>
+  <ellipse cx="400" cy="300" rx="190" ry="70" fill="#D9F1DF" stroke="#2D7A4D" stroke-width="4"/>
+  <circle cx="330" cy="285" r="34" fill="#FFF4D6" stroke="#D99B26" stroke-width="3"/>
+  <circle cx="405" cy="272" r="24" fill="#FCE2DB" stroke="#C95A42" stroke-width="3"/>
+  <circle cx="465" cy="295" r="28" fill="#FBE8C2" stroke="#B67614" stroke-width="3"/>
+  <circle cx="355" cy="330" r="20" fill="#EFE8FA" stroke="#462E88" stroke-width="3"/>
+  <text x="400" y="160" text-anchor="middle" fill="#462E88" font-family="sans-serif" font-size="28" font-weight="700">Annadanam Community Feast</text>
+  <text x="400" y="196" text-anchor="middle" fill="#6E5BA6" font-family="sans-serif" font-size="18">Daily Nourishment • Ente Veedu Kanivu</text>
+</svg>
+

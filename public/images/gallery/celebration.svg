@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 520" fill="none">
+  <rect width="800" height="520" fill="#FFF8EE"/>
+  <rect x="90" y="90" width="620" height="340" rx="24" fill="#FFFFFF" stroke="#F4DFBA" stroke-width="2"/>
+  <path d="M350 325 H450 L435 350 H365 Z" fill="#C68421"/>
+  <path d="M365 325 C375 300, 425 300, 435 325" fill="#E8A838"/>
+  <path d="M400 245 C418 272, 418 292, 400 302 C382 292, 382 272, 400 245 Z" fill="#F59E0B"/>
+  <circle cx="400" cy="272" r="56" stroke="#FDE68A" stroke-width="4" stroke-dasharray="8 8"/>
+  <text x="400" y="155" text-anchor="middle" fill="#462E88" font-family="sans-serif" font-size="28" font-weight="700">Cultural Evening &amp; Lamp Lighting</text>
+  <text x="400" y="190" text-anchor="middle" fill="#92600A" font-family="sans-serif" font-size="18">Community Volunteers • Shared Joy</text>
+</svg>
+

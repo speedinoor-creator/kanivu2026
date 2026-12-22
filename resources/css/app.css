@@ -1,0 +1,170 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', 'Noto Sans Malayalam', ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Oswald', 'Plus Jakarta Sans', 'Noto Sans Malayalam', sans-serif;
+    --color-kanivu-50: #F5F2FB;
+    --color-kanivu-100: #EAE3F7;
+    --color-kanivu-200: #D5C8F0;
+    --color-kanivu-400: #958BC3;
+    --color-kanivu-600: #5B3FA6;
+    --color-kanivu-700: #462E88;
+    --color-kanivu-900: #291857;
+    --color-peach-50: #FFE4DC;
+    --color-peach-100: #FFD7CB;
+    --color-coral-500: #F48C6A;
+    --color-coral-600: #E5744F;
+    --color-lavender-100: #EFEAF8;
+    --color-lavender-500: #9A8BC4;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+.font-display {
+    font-family: var(--font-display);
+}
+
+/* Scroll reveal animations (progressive enhancement via .js-scroll-ready) */
+.js-scroll-ready [data-animate] {
+    opacity: 0;
+    transform: translateY(28px);
+    transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: opacity, transform;
+}
+
+.js-scroll-ready [data-animate="fade-left"] {
+    transform: translateX(-28px);
+}
+
+.js-scroll-ready [data-animate="fade-right"] {
+    transform: translateX(28px);
+}
+
+.js-scroll-ready [data-animate="zoom-in"] {
+    transform: scale(0.96);
+}
+
+.js-scroll-ready [data-animate].is-visible {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+}
+
+.js-scroll-ready [data-delay="100"] { transition-delay: 100ms; }
+.js-scroll-ready [data-delay="200"] { transition-delay: 200ms; }
+.js-scroll-ready [data-delay="300"] { transition-delay: 300ms; }
+.js-scroll-ready [data-delay="400"] { transition-delay: 400ms; }
+
+@keyframes kanivuSlideBar {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+}
+
+.animate-slide-bar {
+    transform-origin: left center;
+    animation: kanivuSlideBar 2.2s linear forwards;
+}
+
+.is-paused .animate-slide-bar {
+    animation-play-state: paused;
+}
+
+@keyframes kanivuHeroFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes kanivuHeroUp {
+    from {
+        opacity: 0;
+        transform: translateY(22px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.hero-anim-label {
+    opacity: 0;
+    animation: kanivuHeroFade 0.65s ease-out 0.05s forwards;
+}
+
+.hero-anim-title {
+    opacity: 0;
+    animation: kanivuHeroUp 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.16s forwards;
+}
+
+.hero-anim-desc {
+    opacity: 0;
+    animation: kanivuHeroFade 0.75s ease-out 0.32s forwards;
+}
+
+.hero-anim-cta {
+    opacity: 0;
+    animation: kanivuHeroUp 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.46s forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hero-anim-label,
+    .hero-anim-title,
+    .hero-anim-desc,
+    .hero-anim-cta {
+        opacity: 1 !important;
+        transform: none !important;
+        animation: none !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    .js-scroll-ready [data-animate] {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+}
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 12mm;
+    }
+
+    body {
+        background: #ffffff !important;
+        color: #111827 !important;
+        font-size: 11px;
+    }
+
+    .no-print {
+        display: none !important;
+    }
+
+    .print-only {
+        display: block !important;
+    }
+
+    .print-card {
+        border: 1px solid #d1d5db !important;
+        box-shadow: none !important;
+        break-inside: avoid;
+    }
+
+    table {
+        page-break-inside: auto;
+    }
+
+    tr {
+        page-break-inside: avoid;
+        page-break-after: auto;
+    }
+}

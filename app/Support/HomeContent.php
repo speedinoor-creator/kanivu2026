@@ -1,0 +1,365 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Page;
+
+class HomeContent
+{
+    public const SECTIONS = [
+        'hero' => [
+            'label' => 'Hero banner',
+            'fields' => [
+                'background_image' => 'images/theme/hero-kanivu.jpg',
+                'eyebrow' => 'KANIVU CHARITABLE TRUST · KUNNAMKULAM',
+                'heading_line_1' => 'A HOME FILLED WITH',
+                'heading_line_2' => 'CARE, DIGNITY & LOVE.',
+                'description' => 'Kanivu Charitable Trust provides shelter, daily Annadanam, medical care and loving companionship to elderly people in need.',
+                'button' => 'SPONSOR A MEAL',
+                'button_url' => '/contact',
+                'title_suffix' => 'KANIVU Charitable Trust',
+            ],
+        ],
+        'giving' => [
+            'label' => 'Donation card & news',
+            'fields' => [
+                'eyebrow' => 'Every day at Ente Veedu Kanivu (എന്റെ വീട് കനിവ്):',
+                'heading' => 'Give a gift that brings warmth & dignity',
+                'description' => 'The most meaningful gift you can share is ensuring an abandoned elder never feels hungry or alone. At KANIVU Charitable Trust Kunnamkulam, your Sadaqah, Zakat, or Annadanam sponsorship provides a safe home, three warm meals daily, essential medicines, and loving care.',
+                'gift_button' => 'Give a gift',
+                'more_button' => 'Read more',
+                'news_heading' => 'Latest news',
+                'banner_text' => 'DONATE OR SPONSOR DAILY ANNADANAM. HELP OUR RESIDENTS LIVE WITH DIGNITY',
+                'gift_url' => '/contact',
+                'more_url' => '/about',
+                'banner_url' => '/contact',
+            ],
+        ],
+        'impact' => [
+            'label' => 'Our goal & impact',
+            'fields' => [
+                'care_image' => 'images/theme/impact-care.jpg',
+                'care_alt' => 'Compassionate care at Ente Veedu Kanivu',
+                'heading_line_1' => 'OUR GOAL IS TO CARE',
+                'heading_line_2' => 'WITH LOVE & DIGNITY',
+                'intro' => 'Your kindness keeps Ente Veedu (എന്റെ വീട് കനിവ്) warm and welcoming every day!',
+                'meals_number' => '45000',
+                'suffix' => '+',
+                'statistic_label' => 'MEALS SERVED YEARLY',
+                'logo_image' => 'images/kanivu-logo.svg',
+                'logo_alt' => 'Kanivu Charitable Trust Logo',
+            ],
+        ],
+        'services' => [
+            'label' => 'How we help',
+            'fields' => [
+                'highlight_1' => 'ANNADANAM',
+                'highlight_2' => 'ELDER SHELTER',
+                'highlight_3' => '24/7 MED CARE',
+                'highlight_4' => 'CA AUDITED',
+                'highlight_5' => 'KUNNAMKULAM',
+                'left_image' => 'images/theme/medical-care.jpg',
+                'left_alt' => 'Medical Care at Kanivu Trust',
+                'right_image' => 'images/theme/food-seva.jpg',
+                'right_alt' => 'Daily Annadanam Food Seva',
+                'heading' => 'HOW WE HELP',
+                'service_1' => 'Safe residential shelter & companionship for elders;',
+                'service_2' => 'Three nutritious Kerala meals daily (Annadanam);',
+                'service_3' => 'Time-tracked medicines & physician checkups;',
+                'service_4' => '100% ledger-audited community philanthropy.',
+                'button' => 'More About Us',
+                'button_url' => '/about',
+            ],
+        ],
+        'stories' => [
+            'label' => 'Life at our care home',
+            'fields' => [
+                'eyebrow' => 'Ente Veedu • Kunnamkulam',
+                'heading' => 'LIFE AT OUR CARE HOME',
+                'button' => 'Explore Full Photo Gallery',
+                'button_url' => '/gallery',
+            ],
+        ],
+        'story_1' => [
+            'label' => 'Care home story 1',
+            'fields' => [
+                'story_image' => 'images/theme/campus-home.jpg',
+                'story_alt' => 'Shaded Veranda and Morning Tea at Ente Veedu Kanivu',
+                'tag' => 'Peaceful Sanctuary',
+                'heading' => 'SHADED VERANDAS & WARMTH',
+                'description' => 'Set amidst serene greenery in Kunnamkulam, residents enjoy calm mornings, clean living quarters, and respectful companionship.',
+            ],
+        ],
+        'story_2' => [
+            'label' => 'Care home story 2',
+            'fields' => [
+                'story_image' => 'images/theme/community-visit.jpg',
+                'story_alt' => 'Community Volunteers Visiting Residents',
+                'tag' => 'Community Care',
+                'heading' => 'VOLUNTEERS & WELL-WISHERS',
+                'description' => 'Families, youth volunteers, and neighbors visit regularly with seasonal fruits, essential provisions, and heartfelt prayers.',
+            ],
+        ],
+        'story_3' => [
+            'label' => 'Care home story 3',
+            'fields' => [
+                'story_image' => 'images/theme/fellowship-tea.jpg',
+                'story_alt' => 'Evening Tea and Fellowship at Kanivu Trust',
+                'tag' => 'Shared Belonging',
+                'heading' => 'EVENING TEA & FELLOWSHIP',
+                'description' => 'Every resident is cared for like family — sharing evening tea, stories, and celebrations around the dining table together.',
+            ],
+        ],
+        'slideshow' => [
+            'label' => 'Slideshow heading',
+            'fields' => [
+                'eyebrow' => 'Visual Highlights • White Gallery',
+                'heading' => 'MOMENTS OF COMPASSION',
+            ],
+        ],
+        'slide_1' => [
+            'label' => 'Slideshow photo 1',
+            'fields' => [
+                'photo_image' => 'images/theme/campus-home.jpg',
+                'tag' => 'Residential Sanctuary',
+                'title' => 'MORNING SUNLIGHT ON THE VERANDA',
+                'description' => 'Elderly residents enjoy peaceful mornings, fresh air, and warm conversations amidst our shaded Kunnamkulam courtyard.',
+                'cta_label' => 'Explore Campus',
+                'cta_url' => '/about',
+            ],
+        ],
+        'slide_2' => [
+            'label' => 'Slideshow photo 2',
+            'fields' => [
+                'photo_image' => 'images/theme/food-seva.jpg',
+                'tag' => 'Daily Annadanam',
+                'title' => 'FRESHLY PREPARED CHARITY MEALS',
+                'description' => 'Volunteers and kitchen staff prepare wholesome Kerala meals, dates, and seasonal fruits served three times every day.',
+                'cta_label' => 'Sponsor a Meal',
+                'cta_url' => '/contact',
+            ],
+        ],
+        'slide_3' => [
+            'label' => 'Slideshow photo 3',
+            'fields' => [
+                'photo_image' => 'images/theme/medical-care.jpg',
+                'tag' => '24/7 Health & Medicine',
+                'title' => 'PERSONALIZED MEDICAL ATTENTION',
+                'description' => 'Scheduled prescriptions, blood-pressure monitoring, and regular physician checkups keep every resident healthy and safe.',
+                'cta_label' => 'View Care Programs',
+                'cta_url' => '/services',
+            ],
+        ],
+        'slide_4' => [
+            'label' => 'Slideshow photo 4',
+            'fields' => [
+                'photo_image' => 'images/theme/community-visit.jpg',
+                'tag' => 'Volunteer Outreach',
+                'title' => 'COMPASSIONATE COMMUNITY VISITS',
+                'description' => 'Local families and youth volunteers visit Ente Veedu Kanivu with care packages, groceries, and heartfelt smiles.',
+                'cta_label' => 'Volunteer With Us',
+                'cta_url' => '/contact',
+            ],
+        ],
+        'slide_5' => [
+            'label' => 'Slideshow photo 5',
+            'fields' => [
+                'photo_image' => 'images/theme/impact-care.jpg',
+                'tag' => 'Dignified Care',
+                'title' => 'TREATING EVERY ELDER LIKE FAMILY',
+                'description' => 'Dedicated caretakers offer patient emotional support, hygiene assistance, and round-the-clock kindness.',
+                'cta_label' => 'Read Our Story',
+                'cta_url' => '/about',
+            ],
+        ],
+        'slide_6' => [
+            'label' => 'Slideshow photo 6',
+            'fields' => [
+                'photo_image' => 'images/theme/fellowship-tea.jpg',
+                'tag' => 'Shared Joy',
+                'title' => 'EVENING TEA & COMPANIONSHIP',
+                'description' => 'Evenings bring everyone together around warm tea and Kerala snacks in an atmosphere of love and belonging.',
+                'cta_label' => 'Browse Gallery',
+                'cta_url' => '/gallery',
+            ],
+        ],
+        'updates' => [
+            'label' => 'Transparency & updates',
+            'fields' => [
+                'heading' => 'OUR TRANSPARENCY & UPDATES',
+                'description' => 'We know how important it is for well-wishers to see how every contribution supports residents at Ente Veedu Kanivu.',
+                'notices_heading' => 'LATEST NOTICES',
+                'empty_message' => 'Welcome to Ente Veedu Kanivu, Kunnamkulam.',
+            ],
+        ],
+        'column_1' => [
+            'label' => 'Updates column 1',
+            'fields' => [
+                'heading' => 'MEAL SEVA',
+                'line_1' => 'Breakfast Sponsorship: ₹1,500',
+                'line_2' => 'Lunch / Sadya Seva: ₹3,000',
+                'line_3' => 'Dinner Sponsorship: ₹2,000',
+                'line_4' => 'Full Day Annadanam: ₹6,000',
+                'button' => 'View Seva Details',
+                'button_url' => '/services',
+            ],
+        ],
+        'column_2' => [
+            'label' => 'Updates column 2',
+            'fields' => [
+                'heading' => 'CARE & HEALTH',
+                'line_1' => '38 Active Residents Supported',
+                'line_2' => '24/7 Caretaker Supervision',
+                'line_3' => 'Live Medicine Schedule Tracking',
+                'line_4' => 'Monthly Geriatric Checkup Camp',
+                'button' => 'About Care Home',
+                'button_url' => '/about',
+            ],
+        ],
+        'column_3' => [
+            'label' => 'Updates column 3',
+            'fields' => [
+                'heading' => 'AUDIT LEDGERS',
+                'line_1' => 'Food Sponsorship Ledger',
+                'line_2' => 'Medical Care Ledger',
+                'line_3' => 'General Donation Ledger',
+                'line_4' => 'Office & Utility Ledger',
+                'button' => 'Donation & Receipts',
+                'button_url' => '/contact',
+            ],
+        ],
+        'support' => [
+            'label' => 'Ways to support',
+            'fields' => [
+                'eyebrow' => 'Sadaqah & Community Seva',
+                'heading_line_1' => 'FOUR WAYS TO STAND',
+                'heading_line_2' => 'WITH OUR RESIDENTS',
+                'description' => 'Every contribution — whether sponsoring a single meal, funding monthly medicines, or sharing time at our Kunnamkulam campus — directly sustains a life of dignity.',
+                'button' => 'Contribute or Sponsor Now',
+                'button_url' => '/contact',
+                'option_1' => '01. SPONSOR A MEAL',
+                'description_1' => 'Celebrate birthdays, anniversaries, or remember loved ones by sponsoring Breakfast, Lunch, Dinner, or Full-Day Annadanam.',
+                'option_2' => '02. MEDICAL CARE FUND',
+                'description_2' => 'Support daily prescriptions for diabetes, blood pressure, cardiac care, and quarterly diagnostic checkups for our elders.',
+                'option_3' => '03. GENERAL CHARITY & ZAKAT',
+                'description_3' => 'Support shelter upkeep, utilities, bedding, and outreach aid to needy families across Kunnamkulam and Thrissur.',
+                'option_4' => '04. VISIT & VOLUNTEER',
+                'description_4' => 'Visit daily between 9:30 AM and 5:30 PM to meet our residents, share companionship, or offer nursing and outreach help.',
+            ],
+        ],
+        'spotlight' => [
+            'label' => 'Meal sponsorship spotlight',
+            'fields' => [
+                'spotlight_image' => '',
+                'spotlight_alt' => '',
+                'location' => 'Kunnamkulam, Thrissur',
+                'heading_line_1' => 'SPONSOR A MEAL &',
+                'heading_line_2' => 'CELEBRATE WITH US',
+                'description' => 'Mark birthdays, anniversaries, or cherished memorials with Ente Veedu residents.',
+                'goal' => 'DAILY GOAL: 3 MEALS',
+                'empty_message' => 'Every sponsored breakfast, lunch, or dinner nourishes our entire home with freshly cooked, wholesome Kerala meals.',
+                'donate_button' => 'Donate / Sponsor',
+                'gallery_button' => 'View Gallery',
+                'bookings_label' => 'TODAY’S MEALS BOOKED:',
+                'donate_url' => '/contact',
+                'gallery_url' => '/gallery',
+            ],
+        ],
+        'header' => [
+            'label' => 'Shared header & navigation',
+            'fields' => [
+                'site_icon_image' => 'images/kanivu-mark.svg',
+                'light_logo_image' => 'images/kanivu-logo-light.svg',
+                'light_logo_alt' => 'കനിവ് KANIVU Charitable Trust Kunnamkulam',
+                'dark_logo_image' => 'images/kanivu-logo.svg',
+                'dark_logo_alt' => 'കനിവ് KANIVU Charitable Trust Kunnamkulam',
+                'home_label' => 'Home',
+                'about_label' => 'About',
+                'services_label' => 'Services & Seva',
+                'gallery_label' => 'Gallery',
+                'contact_label' => 'Contacts',
+                'portals' => 'QR Portals',
+                'food_portal' => 'Food Calendar QR (/qr/food)',
+                'medicine_portal' => 'Medicine Tracker QR (/qr/meds)',
+                'mobile_food' => 'Dining QR Portal',
+                'mobile_medicine' => 'Medicine QR Portal',
+                'dashboard' => 'Portal Dashboard',
+                'login' => 'Staff Login',
+                'donate_label' => 'Donate',
+                'donate_url' => '/contact',
+            ],
+        ],
+        'footer' => [
+            'label' => 'Shared footer & contact',
+            'fields' => [
+                'inquiry_banner' => 'HAVE QUESTIONS? WRITE US',
+                'name' => 'KANIVU',
+                'local_name' => 'എന്റെ വീട് കനിവ്',
+                'mission' => 'Our mission is to give elderly and vulnerable residents a safe home of dignity, nourishment, and compassionate care in Kunnamkulam.',
+                'contact_heading' => 'Stay Connected',
+                'contact_text' => 'Want to sponsor an occasion meal or volunteer at Ente Veedu Kanivu?',
+                'address_and_phone' => 'Kunnamkulam, Kerala • +91 94470 11001',
+                'email' => 'care@kanivutrust.org',
+                'button' => 'Send Sponsorship Inquiry',
+                'tagline' => 'Transparent Community Care & Audited Seva',
+                'inquiry_url' => '/contact',
+                'footer_logo_image' => 'images/kanivu-mark.svg',
+                'footer_logo_alt' => 'Kanivu Mark',
+                'button_url' => '/contact',
+                'copyright' => 'KANIVU Charitable Trust Kunnamkulam (എന്റെ വീട് കനിവ്)',
+            ],
+        ],
+        'footer_links' => [
+            'label' => 'Shared footer links',
+            'fields' => [
+                'shortcut_1' => 'A',
+                'shortcut_1_url' => '/about',
+                'shortcut_2' => 'S',
+                'shortcut_2_url' => '/services',
+                'shortcut_3' => 'G',
+                'shortcut_3_url' => '/gallery',
+                'shortcut_4' => 'C',
+                'shortcut_4_url' => '/contact',
+                'services_heading' => 'Seva & Care',
+                'navigation_heading' => 'Navigation',
+                'portal_heading' => 'Portals & Trust',
+                'dashboard' => 'Portal Dashboard',
+                'service_1' => 'Daily Annadanam',
+                'service_1_url' => '/services',
+                'service_2' => 'Residential Elder Care',
+                'service_2_url' => '/services',
+                'service_3' => '24/7 Medicine Care',
+                'service_3_url' => '/services',
+                'service_4' => 'Sponsor a Meal',
+                'service_4_url' => '/contact',
+                'link_1' => 'Home',
+                'link_1_url' => '/',
+                'link_2' => 'About Us',
+                'link_2_url' => '/about',
+                'link_3' => 'Services & Activities',
+                'link_3_url' => '/services',
+                'link_4' => 'Gallery & Events',
+                'link_4_url' => '/gallery',
+                'link_5' => 'Contacts',
+                'link_5_url' => '/contact',
+                'portal_1' => 'Food Calendar QR',
+                'portal_2' => 'Medicine Tracker QR',
+                'portal_3' => 'Bank & UPI Details',
+                'portal_3_url' => '/contact',
+            ],
+        ],
+    ];
+
+    /** @return array<string, array<string, string>> */
+    public static function values(?Page $page): array
+    {
+        $custom = $page?->extra_data['sections'] ?? [];
+        $values = [];
+
+        foreach (self::SECTIONS as $key => $section) {
+            $values[$key] = ($custom[$key] ?? []) + $section['fields'];
+        }
+
+        return $values;
+    }
+}

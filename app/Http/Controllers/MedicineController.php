@@ -1,0 +1,246 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\MedicineLog;
+use App\Models\MedicineSchedule;
+use App\Models\Resident;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
+
+class MedicineController extends Controller
+{
+    public function qrPortal(): View
+    {
+        $data = $this->buildDailyMedicineBoard();
+
+        return view('meds.qr-portal', $data);
+    }
+
+    public function index(): View
+    {
+        $data = $this->buildDailyMedicineBoard();
+        $data['residents'] = Resident::query()
+            ->with(['medicineSchedules' => fn ($q) => $q->orderBy('administration_time')])
+            ->orderByDesc('is_active')
+            ->orderBy('full_name')
+            ->get();
+
+        return view('meds.index', $data);
+    }
+
+    public function storeResident(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'full_name' => ['required', 'string', 'max:150'],
+            'age' => ['nullable', 'integer', 'min:1', 'max:120'],
+            'gender' => ['required', 'in:' . implode(',', array_keys(Resident::GENDERS))],
+            'room_number' => ['nullable', 'string', 'max:30'],
+            'health_conditions' => ['nullable', 'string', 'max:1000'],
+            'allergies' => ['nullable', 'string', 'max:500'],
+            'emergency_contact' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        Resident::create(array_merge($validated, ['is_active' => true]));
+
+        return back()->with('status', 'Resident profile added.');
+    }
+
+    public function toggleResident(Resident $resident): RedirectResponse
+    {
+        $resident->update(['is_active' => ! $resident->is_active]);
+
+        return back()->with('status', 'Resident status updated.');
+    }
+
+    public function storeSchedule(Request $request): RedirectResponse
+    {
+        $frequencyKeys = implode(',', array_keys(MedicineSchedule::FREQUENCIES));
+        $weekdayKeys = implode(',', array_keys(MedicineSchedule::WEEKDAYS));
+
+        $validated = $request->validate([
+            'resident_id' => ['required', 'exists:residents,id'],
+            'medicine_name' => ['required', 'string', 'max:150'],
+            'dosage' => ['required', 'string', 'max:80'],
+            'administration_time' => ['nullable', 'date_format:H:i', 'required_without:administration_times'],
+            'administration_times' => ['nullable', 'array', 'min:1', 'max:8', 'required_without:administration_time'],
+            'administration_times.*' => ['required', 'date_format:H:i'],
+            'meal_relation' => ['required', 'in:' . implode(',', array_keys(MedicineSchedule::MEAL_RELATIONS))],
+            'frequency' => ['nullable', "in:{$frequencyKeys}"],
+            'days_of_week' => ['nullable', 'required_if:frequency,weekly', 'array', 'min:1'],
+            'days_of_week.*' => ["in:{$weekdayKeys}"],
+            'day_of_month' => ['nullable', 'required_if:frequency,monthly', 'integer', 'min:1', 'max:31'],
+            'start_date' => ['required', 'date'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'instructions' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $frequency = $validated['frequency'] ?? 'daily';
+        $daysOfWeek = $frequency === 'weekly'
+            ? array_values(array_unique($validated['days_of_week'] ?? []))
+            : null;
+        $dayOfMonth = $frequency === 'monthly'
+            ? (int) $validated['day_of_month']
+            : null;
+
+        $times = ! empty($validated['administration_times'])
+            ? $validated['administration_times']
+            : [$validated['administration_time']];
+        $times = collect($times)->filter()->unique()->sort()->values();
+
+        DB::transaction(function () use ($times, $validated, $frequency, $daysOfWeek, $dayOfMonth, $request): void {
+            foreach ($times as $time) {
+                MedicineSchedule::create([
+                    'resident_id' => $validated['resident_id'],
+                    'medicine_name' => $validated['medicine_name'],
+                    'dosage' => $validated['dosage'],
+                    'administration_time' => $time . ':00',
+                    'meal_relation' => $validated['meal_relation'],
+                    'frequency' => $frequency,
+                    'days_of_week' => $daysOfWeek,
+                    'day_of_month' => $dayOfMonth,
+                    'start_date' => $validated['start_date'],
+                    'end_date' => $validated['end_date'] ?? null,
+                    'instructions' => $validated['instructions'] ?? null,
+                    'is_active' => true,
+                    'created_by' => $request->user()?->id,
+                ]);
+            }
+        });
+
+        $slotCount = $times->count();
+        $freqText = ucfirst($frequency);
+
+        return back()->with('status', sprintf(
+            '%s schedule saved for %s (%d time slot%s).',
+            $freqText,
+            $validated['medicine_name'],
+            $slotCount,
+            $slotCount === 1 ? '' : 's'
+        ));
+    }
+
+    public function updateSchedule(Request $request, MedicineSchedule $schedule): RedirectResponse
+    {
+        $frequencyKeys = implode(',', array_keys(MedicineSchedule::FREQUENCIES));
+        $weekdayKeys = implode(',', array_keys(MedicineSchedule::WEEKDAYS));
+
+        $validated = $request->validate([
+            'medicine_name' => ['required', 'string', 'max:150'],
+            'dosage' => ['required', 'string', 'max:80'],
+            'administration_time' => ['required', 'date_format:H:i'],
+            'meal_relation' => ['required', 'in:' . implode(',', array_keys(MedicineSchedule::MEAL_RELATIONS))],
+            'frequency' => ['nullable', "in:{$frequencyKeys}"],
+            'days_of_week' => ['nullable', 'required_if:frequency,weekly', 'array', 'min:1'],
+            'days_of_week.*' => ["in:{$weekdayKeys}"],
+            'day_of_month' => ['nullable', 'required_if:frequency,monthly', 'integer', 'min:1', 'max:31'],
+            'end_date' => ['nullable', 'date'],
+            'instructions' => ['nullable', 'string', 'max:1000'],
+            'is_active' => ['nullable', 'boolean'],
+        ]);
+
+        $frequency = $validated['frequency'] ?? ($schedule->frequency ?? 'daily');
+
+        $schedule->update([
+            'medicine_name' => $validated['medicine_name'],
+            'dosage' => $validated['dosage'],
+            'administration_time' => $validated['administration_time'] . ':00',
+            'meal_relation' => $validated['meal_relation'],
+            'frequency' => $frequency,
+            'days_of_week' => $frequency === 'weekly'
+                ? array_values(array_unique($validated['days_of_week'] ?? []))
+                : null,
+            'day_of_month' => $frequency === 'monthly'
+                ? (int) $validated['day_of_month']
+                : null,
+            'end_date' => $validated['end_date'] ?? null,
+            'instructions' => $validated['instructions'] ?? null,
+            'is_active' => $request->boolean('is_active', true),
+        ]);
+
+        return back()->with('status', 'Medicine schedule updated.');
+    }
+
+    public function destroySchedule(MedicineSchedule $schedule): RedirectResponse
+    {
+        $schedule->delete();
+
+        return back()->with('status', 'Medicine schedule removed.');
+    }
+
+    public function logDose(Request $request, MedicineSchedule $schedule): RedirectResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'in:given,skipped'],
+            'notes' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        MedicineLog::updateOrCreate(
+            [
+                'medicine_schedule_id' => $schedule->id,
+                'log_date' => today()->toDateString(),
+            ],
+            [
+                'resident_id' => $schedule->resident_id,
+                'status' => $validated['status'],
+                'administered_by' => $request->user()?->id,
+                'administered_at' => now(),
+                'notes' => $validated['notes'] ?? null,
+            ]
+        );
+
+        return back()->with('status', sprintf(
+            '%s for %s marked as %s.',
+            $schedule->medicine_name,
+            $schedule->resident->full_name,
+            strtoupper($validated['status'])
+        ));
+    }
+
+    private function buildDailyMedicineBoard(): array
+    {
+        $now = now();
+        $todayStr = $now->toDateString();
+
+        $activeResidents = Resident::active()->orderBy('full_name')->get();
+
+        $todaySchedules = MedicineSchedule::query()
+            ->with('resident')
+            ->whereHas('resident', fn ($q) => $q->where('is_active', true))
+            ->activeOnDate($todayStr)
+            ->orderedByTime()
+            ->get()
+            ->filter(fn (MedicineSchedule $schedule) => $schedule->isDueOnDate($now))
+            ->values();
+
+        $todayLogs = MedicineLog::query()
+            ->with('administrator')
+            ->forDate($todayStr)
+            ->get()
+            ->keyBy('medicine_schedule_id');
+
+        $dueNow = $todaySchedules->filter(function (MedicineSchedule $schedule) use ($now, $todayLogs): bool {
+            return $schedule->isDueAround($now, 60) && ! $todayLogs->has($schedule->id);
+        });
+
+        $overdueUnlogged = $todaySchedules->filter(function (MedicineSchedule $schedule) use ($now, $todayLogs): bool {
+            return $schedule->isOverdue($now, 60) && ! $todayLogs->has($schedule->id);
+        });
+
+        return [
+            'now' => $now,
+            'activeResidents' => $activeResidents,
+            'todaySchedules' => $todaySchedules,
+            'todayLogs' => $todayLogs,
+            'dueNow' => $dueNow,
+            'overdueUnlogged' => $overdueUnlogged,
+            'mealRelations' => MedicineSchedule::MEAL_RELATIONS,
+            'frequencies' => MedicineSchedule::FREQUENCIES,
+            'weekdays' => MedicineSchedule::WEEKDAYS,
+            'genders' => Resident::GENDERS,
+        ];
+    }
+}
+
