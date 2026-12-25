@@ -1,4 +1,4 @@
-@extends('layouts.portal')
+@extends('layouts.portal', ['portalPage' => 'qr-codes'])
 
 @section('title', 'Printable QR Codes • KANIVU Trust')
 
@@ -9,9 +9,11 @@
             <h1 class="text-xl font-extrabold text-slate-900">Printable Campus QR Posters</h1>
             <p class="text-sm text-slate-500">Print and mount these QR posters in the Dining Hall / Office and Medicine Station. Scanning requires staff sign-in.</p>
         </div>
-        <button onclick="window.print()" type="button" class="px-5 py-2.5 rounded-xl bg-kanivu-700 hover:bg-kanivu-900 text-white text-sm font-bold transition">
-            Print / Save QR Posters (PDF)
-        </button>
+        @can('manage-qr-codes')
+            <button onclick="window.print()" type="button" class="px-5 py-2.5 rounded-xl bg-kanivu-700 hover:bg-kanivu-900 text-white text-sm font-bold transition">
+                Print / Save QR Posters (PDF)
+            </button>
+        @endcan
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -30,9 +32,11 @@
             <div class="space-y-2">
                 <p class="text-xs text-slate-600 max-w-xs mx-auto">Scan to add today’s meal sponsor, check upcoming bookings, or view donor reminders.</p>
                 <p class="text-xs font-mono text-slate-500 bg-slate-100 px-3 py-1 rounded-lg inline-block">{{ $foodUrl }}</p>
-                <div class="no-print pt-2">
-                    <a href="{{ route('qr.food') }}" class="text-xs font-bold text-amber-700 hover:underline">Test /qr/food directly &rarr;</a>
-                </div>
+                @can('view-qr-food')
+                    <div class="no-print pt-2">
+                        <a href="{{ route('qr.food') }}" class="text-xs font-bold text-amber-700 hover:underline">Test /qr/food directly &rarr;</a>
+                    </div>
+                @endcan
             </div>
         </div>
 
@@ -51,9 +55,11 @@
             <div class="space-y-2">
                 <p class="text-xs text-slate-600 max-w-xs mx-auto">Scan to view medicines due right now, check food relations, and mark doses Given or Skipped.</p>
                 <p class="text-xs font-mono text-slate-500 bg-slate-100 px-3 py-1 rounded-lg inline-block">{{ $medsUrl }}</p>
-                <div class="no-print pt-2">
-                    <a href="{{ route('qr.meds') }}" class="text-xs font-bold text-emerald-700 hover:underline">Test /qr/meds directly &rarr;</a>
-                </div>
+                @can('view-qr-meds')
+                    <div class="no-print pt-2">
+                        <a href="{{ route('qr.meds') }}" class="text-xs font-bold text-emerald-700 hover:underline">Test /qr/meds directly &rarr;</a>
+                    </div>
+                @endcan
             </div>
         </div>
     </div>

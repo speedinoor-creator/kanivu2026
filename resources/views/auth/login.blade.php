@@ -29,7 +29,7 @@
             <div>
                 <label for="username" class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1.5">Username</label>
                 <input id="username" name="username" type="text" value="{{ old('username') }}" required autofocus autocomplete="username"
-                       placeholder="e.g. admin, staff, caretaker, accountant"
+                       placeholder="Enter your username"
                        class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-kanivu-600 focus:ring-2 focus:ring-kanivu-200 outline-none">
             </div>
 
@@ -44,18 +44,14 @@
                 Keep me signed in on this trusted device
             </label>
 
-            <button type="submit" class="w-full py-3 rounded-xl bg-kanivu-700 hover:bg-kanivu-900 text-white font-bold text-sm shadow-xs transition">
-                Sign In to Portal
+            <button type="submit" aria-live="polite" class="group w-full cursor-pointer rounded-xl bg-kanivu-700 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-kanivu-900">
+                <span class="group-aria-busy:hidden">Sign In to Portal</span>
+                <span class="loading-label hidden items-center justify-center gap-2 group-aria-busy:flex">
+                    <span aria-hidden="true" class="size-4 rounded-full border-2 border-white/40 border-t-white motion-safe:animate-spin"></span>
+                    Signing in…
+                </span>
             </button>
         </form>
-
-        <div class="mt-6 pt-5 border-t border-slate-100 text-xs text-slate-500 space-y-1">
-            <p class="font-bold text-slate-600">Seeded Role Accounts (Local / Demo):</p>
-            <p><span class="font-semibold">Admin:</span> <code>admin</code> / <code>Kanivu@2026</code></p>
-            <p><span class="font-semibold">Staff (CMS &amp; Food):</span> <code>staff</code> / <code>Staff@2026</code></p>
-            <p><span class="font-semibold">Caretaker (Meds):</span> <code>caretaker</code> / <code>Care@2026</code></p>
-            <p><span class="font-semibold">Accountant:</span> <code>accountant</code> / <code>Audit@2026</code></p>
-        </div>
     </div>
 </div>
 @endsection

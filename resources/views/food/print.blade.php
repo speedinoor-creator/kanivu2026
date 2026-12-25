@@ -11,7 +11,7 @@
     <div class="no-print max-w-5xl mx-auto mb-4 flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-xs">
         <a href="{{ route('food.index', ['month' => $currentMonth->format('Y-m')]) }}" class="text-xs font-bold text-slate-600 hover:text-kanivu-700">&larr; Back to Food &amp; Reminders</a>
         <div class="flex gap-2">
-            <a href="{{ route('food.export', ['month' => $currentMonth->format('Y-m')]) }}" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">
+            <a data-csv href="{{ route('food.export', ['month' => $currentMonth->format('Y-m')]) }}" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">
                 Export Excel (CSV)
             </a>
             <button onclick="window.print()" type="button" class="px-4 py-2 rounded-lg bg-kanivu-700 hover:bg-kanivu-900 text-white text-xs font-bold">

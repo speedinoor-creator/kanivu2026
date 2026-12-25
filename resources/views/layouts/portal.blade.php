@@ -31,7 +31,7 @@
 
         <!-- Sidebar Brand Header -->
         <div class="h-16 px-4 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
-            <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 overflow-hidden">
+            <a href="{{ route($user->portalRoute()) }}" class="flex items-center gap-2.5 overflow-hidden">
                 <img src="{{ asset('images/kanivu-mark.svg') }}" alt="Kanivu Mark" class="h-9 w-9 shrink-0">
                 <div x-show="!collapsed" class="truncate">
                     <div class="text-sm font-extrabold text-kanivu-700 leading-tight">KANIVU PORTAL</div>
@@ -45,53 +45,63 @@
 
         <!-- Sidebar Navigation Links -->
         <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-            <div class="space-y-1">
-                <p x-show="!collapsed" class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Overview</p>
-                <a href="{{ route('dashboard') }}"
-                   class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('dashboard') ? 'bg-kanivu-700 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100' }}"
-                   title="Dashboard">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                    <span x-show="!collapsed">Dashboard</span>
-                </a>
-            </div>
+            @can('view-dashboard')
+                <div class="space-y-1">
+                    <p x-show="!collapsed" class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Overview</p>
+                    <a href="{{ route('dashboard') }}"
+                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('dashboard') ? 'bg-kanivu-700 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100' }}"
+                       title="Dashboard">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+                        <span x-show="!collapsed">Dashboard</span>
+                    </a>
+                </div>
+            @endcan
 
-            @can('manage-food')
+            @canany(['view-food', 'view-qr-food'])
                 <div class="space-y-1">
                     <p x-show="!collapsed" class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Food &amp; Donors</p>
-                    <a href="{{ route('food.index') }}"
-                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('food.*') ? 'bg-kanivu-700 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100' }}"
-                       title="Food & Reminders">
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-                        <span x-show="!collapsed">Food &amp; Reminders</span>
-                    </a>
-                    <a href="{{ route('qr.food') }}"
-                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('qr.food') ? 'bg-amber-600 text-white shadow-xs' : 'text-amber-800 bg-amber-50/70 hover:bg-amber-100' }}"
-                       title="QR Food Portal">
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h6v6H3V4zm12 0h6v6h-6V4zM3 14h6v6H3v-6zm12 2h2m4 0h-2m-2 4h4"/></svg>
-                        <span x-show="!collapsed">QR Food Portal</span>
-                    </a>
+                    @can('view-food')
+                        <a href="{{ route('food.index') }}"
+                           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('food.*') ? 'bg-kanivu-700 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100' }}"
+                           title="Food & Reminders">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            <span x-show="!collapsed">Food &amp; Reminders</span>
+                        </a>
+                    @endcan
+                    @can('view-qr-food')
+                        <a href="{{ route('qr.food') }}"
+                           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('qr.food') ? 'bg-amber-600 text-white shadow-xs' : 'text-amber-800 bg-amber-50/70 hover:bg-amber-100' }}"
+                           title="QR Food Portal">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h6v6H3V4zm12 0h6v6h-6V4zM3 14h6v6H3v-6zm12 2h2m4 0h-2m-2 4h4"/></svg>
+                            <span x-show="!collapsed">QR Food Portal</span>
+                        </a>
+                    @endcan
                 </div>
-            @endcan
+            @endcanany
 
-            @can('manage-meds')
+            @canany(['view-meds', 'view-qr-meds'])
                 <div class="space-y-1">
                     <p x-show="!collapsed" class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Resident Care</p>
-                    <a href="{{ route('meds.index') }}"
-                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('meds.*') ? 'bg-kanivu-700 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100' }}"
-                       title="Medicines & Residents">
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
-                        <span x-show="!collapsed">Medicines &amp; Residents</span>
-                    </a>
-                    <a href="{{ route('qr.meds') }}"
-                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('qr.meds') ? 'bg-emerald-600 text-white shadow-xs' : 'text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100' }}"
-                       title="QR Meds Portal">
-                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m6-6H6"/></svg>
-                        <span x-show="!collapsed">QR Meds Portal</span>
-                    </a>
+                    @can('view-meds')
+                        <a href="{{ route('meds.index') }}"
+                           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('meds.*') ? 'bg-kanivu-700 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100' }}"
+                           title="Medicines & Residents">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
+                            <span x-show="!collapsed">Medicines &amp; Residents</span>
+                        </a>
+                    @endcan
+                    @can('view-qr-meds')
+                        <a href="{{ route('qr.meds') }}"
+                           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('qr.meds') ? 'bg-emerald-600 text-white shadow-xs' : 'text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100' }}"
+                           title="QR Meds Portal">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m6-6H6"/></svg>
+                            <span x-show="!collapsed">QR Meds Portal</span>
+                        </a>
+                    @endcan
                 </div>
-            @endcan
+            @endcanany
 
-            @can('manage-accounting')
+            @can('view-accounting')
                 <div class="space-y-1">
                     <p x-show="!collapsed" class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Finance &amp; Audit</p>
                     <a href="{{ route('accounting.index') }}"
@@ -103,9 +113,10 @@
                 </div>
             @endcan
 
+        @canany(['view-cms', 'view-qr-codes', 'manage-users'])
             <div class="space-y-1">
                 <p x-show="!collapsed" class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Administration</p>
-                @can('manage-cms')
+                @can('view-cms')
                     <a href="{{ route('admin.cms.index') }}"
                        class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('admin.cms.*') ? 'bg-kanivu-700 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100' }}"
                        title="Website CMS">
@@ -123,13 +134,14 @@
                 @endcan
                 @can('manage-users')
                     <a href="{{ route('admin.users.index') }}"
-                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('admin.users.*') ? 'bg-kanivu-700 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100' }}"
+                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('admin.users.*', 'admin.roles.*') ? 'bg-kanivu-700 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100' }}"
                        title="Users & Roles">
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
                         <span x-show="!collapsed">Users &amp; Roles</span>
                     </a>
                 @endcan
             </div>
+        @endcanany
         </nav>
 
         <!-- Sidebar Bottom Account & Public Site Link -->
@@ -137,7 +149,7 @@
             <div x-show="!collapsed" class="px-2 py-1.5 flex items-center justify-between gap-2">
                 <div class="min-w-0">
                     <p class="text-xs font-bold text-slate-800 truncate">{{ $user->name }}</p>
-                    <p class="text-[10px] font-bold uppercase text-kanivu-700">{{ $user->roleLabel() }}</p>
+                    <p class="line-clamp-2 text-[10px] font-bold uppercase text-kanivu-700 wrap-anywhere" title="{{ $user->roleLabel() }}">{{ $user->roleLabel() }}</p>
                 </div>
             </div>
             <a href="{{ route('public.home') }}"
@@ -162,7 +174,7 @@
     <div :class="collapsed ? 'lg:pl-20' : 'lg:pl-64'" class="min-h-screen flex flex-col transition-all duration-200 print:pl-0">
         <!-- Top Slim Bar with Slide Toggle + Active User -->
         <header class="no-print sticky top-0 z-30 h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
+            <div class="flex min-w-0 items-center gap-3">
                 <!-- Mobile Slide Drawer Trigger -->
                 <button @click="sidebarOpen = true" type="button"
                         class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100"
@@ -180,7 +192,7 @@
                 </span>
             </div>
 
-            <div class="flex items-center gap-2.5">
+            <div class="flex shrink-0 items-center gap-2.5">
                 <div class="hidden sm:flex items-center gap-2 bg-slate-100 px-3 py-1.5 rounded-full">
                     <span class="text-xs font-semibold text-slate-700">{{ $user->name }}</span>
                     <span class="max-w-48 truncate text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-kanivu-700 text-white" title="{{ $user->roleLabel() }}">{{ $user->roleLabel() }}</span>
@@ -209,6 +221,17 @@
                     </ul>
                 </div>
             @endif
+
+            @isset($portalPage)
+                @cannot('manage-'.$portalPage)
+                    <div class="no-print mb-5 flex items-center gap-2 rounded-xl border border-kanivu-100 bg-kanivu-50 px-4 py-3 text-sm text-kanivu-900">
+                        <svg class="size-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>
+                        </svg>
+                        <span><strong>Read only</strong> &middot; You can view this page. Changes are disabled.</span>
+                    </div>
+                @endcannot
+            @endisset
 
             @yield('content')
         </main>

@@ -1,4 +1,4 @@
-@extends('layouts.portal')
+@extends('layouts.portal', ['portalPage' => 'accounting'])
 
 @section('title', 'Ledger Accounting & Audit • KANIVU Trust')
 
@@ -14,7 +14,7 @@
             <p class="text-sm text-slate-500">All amounts are stored in integer paise (`amount_paise`) for 100% precision.</p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <a href="{{ route('accounting.export', $queryParams) }}" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">
+            <a data-csv href="{{ route('accounting.export', $queryParams) }}" class="px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold">
                 Export CSV Statement
             </a>
             <a href="{{ route('accounting.print', $queryParams) }}" target="_blank" class="px-4 py-2.5 rounded-xl bg-kanivu-700 hover:bg-kanivu-900 text-white text-xs font-bold">
@@ -118,9 +118,10 @@
     </div>
 
     <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+    @can('manage-accounting')
         <!-- Left: Record Transaction + Create Ledger -->
         <div class="xl:col-span-4 space-y-6">
-            <div class="bg-white rounded-2xl border border-slate-200 p-5">
+            <div id="record-voucher" class="scroll-mt-20 bg-white rounded-2xl border border-slate-200 p-5">
                 <h2 class="font-extrabold text-slate-900 mb-3">+ Record Transaction Voucher</h2>
                 <form method="POST" action="{{ route('accounting.transactions.store') }}" class="space-y-3">
                     @csrf
@@ -212,9 +213,10 @@
                 </form>
             </div>
         </div>
+    @endcan
 
         <!-- Right: Transaction Register -->
-        <div class="xl:col-span-8 bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div class="{{ auth()->user()->can('manage-accounting') ? 'xl:col-span-8' : 'xl:col-span-12' }} bg-white rounded-2xl border border-slate-200 overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
                 <h2 class="font-extrabold text-slate-900">Transaction Voucher Register</h2>
                 <span class="text-xs font-semibold text-slate-500">{{ $transactions->count() }} entries</span>
@@ -227,7 +229,9 @@
                             <th class="px-4 py-3">Ledger &amp; Narration</th>
                             <th class="px-4 py-3">Mode / Ref</th>
                             <th class="px-4 py-3 text-right">Amount</th>
-                            <th class="px-4 py-3 text-right">Action</th>
+                            @can('manage-accounting')
+                                <th class="px-4 py-3 text-right">Action</th>
+                            @endcan
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -256,15 +260,17 @@
                                     </span>
                                     <div class="text-[10px] font-bold uppercase text-slate-400">{{ $tx->entry_type }}</div>
                                 </td>
-                                <td class="px-4 py-3 align-top text-right">
-                                    <form method="POST" action="{{ route('accounting.transactions.destroy', $tx) }}" onsubmit="return confirm('Delete voucher {{ $tx->voucher_number }}?')">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" class="text-xs font-bold text-rose-600 hover:underline">Delete</button>
-                                    </form>
-                                </td>
+                                @can('manage-accounting')
+                                    <td class="px-4 py-3 align-top text-right">
+                                        <form method="POST" action="{{ route('accounting.transactions.destroy', $tx) }}" onsubmit="return confirm('Delete voucher {{ $tx->voucher_number }}?')">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" class="text-xs font-bold text-rose-600 hover:underline">Delete</button>
+                                        </form>
+                                    </td>
+                                @endcan
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">No transactions match the selected filters.</td></tr>
+                            <tr><td colspan="{{ auth()->user()->can('manage-accounting') ? 5 : 4 }}" class="px-4 py-10 text-center text-slate-500">No transactions match the selected filters.</td></tr>
                         @endforelse
                     </tbody>
                 </table>

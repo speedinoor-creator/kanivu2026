@@ -32,6 +32,12 @@ class User extends Authenticatable
         self::ROLE_ACCOUNTANT => 'Accountant',
     ];
 
+    public const DEFAULT_PAGES = [
+        self::ROLE_STAFF => ['dashboard', 'food', 'qr-food', 'cms', 'qr-codes'],
+        self::ROLE_CARETAKER => ['dashboard', 'meds', 'qr-meds', 'qr-codes'],
+        self::ROLE_ACCOUNTANT => ['dashboard', 'accounting'],
+    ];
+
     protected function casts(): array
     {
         return [
@@ -70,7 +76,63 @@ class User extends Authenticatable
 
     public function roleLabel(): string
     {
-        return implode(', ', array_map(fn (string $role): string => self::ROLES[$role] ?? ucfirst($role), $this->roleKeys()));
+        $labels = self::ROLES;
+        foreach ($this->customRoles() as $role) {
+            $labels[$role->id] = $role->name;
+        }
+
+        return implode(', ', array_map(fn (string $key): string => $labels[$key] ?? 'Unknown role', $this->roleKeys()));
+    }
+
+    /** @return list<PortalRole> */
+    private function customRoles(): array
+    {
+        $ids = array_diff($this->roleKeys(), array_keys(self::ROLES));
+
+        return $ids === [] ? [] : once(fn (): array => PortalRole::isReady()
+            ? PortalRole::whereKey($ids)->get()->all()
+            : []);
+    }
+
+    public function pageAccess(string $page): ?string
+    {
+        if (! $this->is_active || ! isset(PortalRole::PAGES[$page])) {
+            return null;
+        }
+
+        if ($this->isAdmin()) {
+            return 'full';
+        }
+
+        foreach ($this->roleKeys() as $key) {
+            if (in_array($page, self::DEFAULT_PAGES[$key] ?? [], true)) {
+                return 'full';
+            }
+        }
+
+        $access = null;
+        foreach ($this->customRoles() as $role) {
+            $level = $role->permissions[$page] ?? null;
+            if ($level === 'full') {
+                return 'full';
+            }
+            if ($level === 'read') {
+                $access = 'read';
+            }
+        }
+
+        return $access;
+    }
+
+    public function portalRoute(): string
+    {
+        foreach (PortalRole::PAGES as $key => $page) {
+            if ($this->pageAccess($key) !== null) {
+                return $page['route'];
+            }
+        }
+
+        return 'dashboard';
     }
 
     public function medicineLogs(): HasMany

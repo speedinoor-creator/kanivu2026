@@ -1,4 +1,4 @@
-@extends('layouts.portal')
+@extends('layouts.portal', ['portalPage' => 'qr-food'])
 
 @section('title', 'QR Food Sponsorship Portal • KANIVU Trust')
 
@@ -10,9 +10,11 @@
             <h1 class="text-xl font-extrabold mt-2">Food Sponsorship Quick Entry</h1>
             <p class="text-xs text-amber-100">Selected Date: {{ $selectedDate->format('l, d M Y') }}</p>
         </div>
-        <a href="{{ route('food.index') }}" class="px-4 py-2 rounded-xl bg-white text-amber-800 text-xs font-extrabold self-start sm:self-center">
-            Full Monthly Calendar &rarr;
-        </a>
+        @can('view-food')
+            <a href="{{ route('food.index', ['month' => $selectedDate->format('Y-m')]) }}" class="px-4 py-2 rounded-xl bg-white text-amber-800 text-xs font-extrabold self-start sm:self-center">
+                Full Monthly Calendar &rarr;
+            </a>
+        @endcan
     </div>
 
     <div class="bg-white rounded-2xl border border-slate-200 p-5">
@@ -52,65 +54,20 @@
         </div>
     </div>
 
+@can('manage-qr-food')
     <div class="bg-white rounded-2xl border border-slate-200 p-5"
-         x-data="{
-             bookingType: 'single',
-             startDate: '{{ old('sponsorship_date', $selectedDate->toDateString()) }}',
-             endDate: '{{ old('end_date', $selectedDate->copy()->endOfMonth()->toDateString()) }}',
-             setFullMonth() {
-                 const d = this.startDate ? new Date(this.startDate + 'T00:00:00') : new Date();
-                 const y = d.getFullYear(), m = d.getMonth();
-                 const pad = (n) => String(n).padStart(2, '0');
-                 this.startDate = `${y}-${pad(m + 1)}-01`;
-                 this.endDate = `${y}-${pad(m + 1)}-${pad(new Date(y, m + 1, 0).getDate())}`;
-             }
-         }">
+         x-data="bookingSchedule">
         <h2 class="text-base font-extrabold text-slate-900 mb-4">+ Add Food Sponsorship</h2>
-        <form method="POST" action="{{ route('food.sponsorships.store') }}" class="space-y-3">
+        <form method="POST" action="{{ route('qr.food.sponsorships.store') }}" class="space-y-3">
             @csrf
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Booking Type *</label>
-                    <select name="booking_type" x-model="bookingType" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white font-semibold">
-                        @foreach ($bookingTypes as $key => $label)
-                            <option value="{{ $key }}">{{ $label }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Meal Slot *</label>
-                    <select name="meal_type" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
-                        @foreach ($mealTypes as $key => $label)
-                            <option value="{{ $key }}" @selected(old('meal_type') === $key)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1" x-text="bookingType === 'single' ? 'Date *' : 'Start Date *'">Date *</label>
-                    <input type="date" name="sponsorship_date" x-model="startDate" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                </div>
-                <div x-show="bookingType !== 'single'" x-transition>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">End Date *</label>
-                    <input type="date" name="end_date" x-model="endDate" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                </div>
-            </div>
-
-            <div x-show="bookingType === 'range'" class="flex gap-2">
-                <button type="button" @click="setFullMonth()" class="px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">Select Full Month</button>
-            </div>
-
-            <div x-show="bookingType === 'weekly_pattern'" class="bg-kanivu-50/70 border border-kanivu-100 rounded-xl p-3">
-                <label class="block text-xs font-bold text-kanivu-800 mb-1">Repeat Every *</label>
-                <select name="repeat_weekday" class="w-full rounded-lg border border-kanivu-200 px-3 py-2 text-sm bg-white">
-                    @foreach ($weekdays as $dayKey => $dayLabel)
-                        <option value="{{ $dayKey }}">Every {{ $dayLabel }}</option>
+            @include('food.booking-schedule', ['defaultDate' => $selectedDate])
+            <label class="block text-xs font-bold text-slate-600">Meal Slot *
+                <select name="meal_type" required class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                    @foreach ($mealTypes as $key => $label)
+                        <option value="{{ $key }}" @selected(old('meal_type') === $key)>{{ $label }}</option>
                     @endforeach
                 </select>
-            </div>
-
+            </label>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">Donor Name *</label>
@@ -136,8 +93,8 @@
                     <input type="text" name="occasion_person_name" value="{{ old('occasion_person_name') }}" placeholder="Optional" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Amount (₹)</label>
-                    <input type="text" name="amount_rupees" value="{{ old('amount_rupees', '3000.00') }}" placeholder="e.g. 3000.00" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    <label class="block text-xs font-bold text-slate-600 mb-1" x-text="bookingType === 'single' ? 'Amount (₹)' : 'Amount per date (₹)'">Amount (₹)</label>
+                    <input type="text" name="amount_rupees" x-model="amount" inputmode="decimal" value="{{ old('amount_rupees', '3000.00') }}" placeholder="e.g. 3000.00" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                 </div>
             </div>
 
@@ -161,11 +118,12 @@
                 <textarea name="remarks" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('remarks') }}</textarea>
             </div>
 
-            <button type="submit" class="w-full py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm transition">
+            <button type="submit" :disabled="dateCount === 0 || dateCount > limit" class="w-full py-3 rounded-xl disabled:opacity-50 bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm transition">
                 Save Food Sponsorship
             </button>
         </form>
     </div>
+@endcan
 
     @if ($standbyDonors->isNotEmpty())
         <div class="bg-white rounded-2xl border border-emerald-200 p-5 space-y-3">
@@ -176,13 +134,15 @@
                         <p class="font-bold text-slate-900">{{ $donor->donor_name }} • <a href="tel:{{ $donor->donor_phone }}" class="text-kanivu-700 underline">{{ $donor->donor_phone }}</a></p>
                         <p class="text-slate-600">Prefers: {{ $donor->preferredMealLabel() }} @if($donor->notes) • {{ $donor->notes }} @endif</p>
                     </div>
-                    <form method="POST" action="{{ route('food.standby.assign', $donor) }}" class="flex items-center gap-2 shrink-0">
-                        @csrf
-                        <input type="hidden" name="sponsorship_date" value="{{ $selectedDate->toDateString() }}">
-                        <input type="hidden" name="meal_type" value="{{ $donor->preferred_meal === 'any' ? 'lunch' : $donor->preferred_meal }}">
-                        <input type="hidden" name="amount_rupees" value="3000.00">
-                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold">Assign {{ $selectedDate->format('d M') }}</button>
-                    </form>
+                    @can('manage-qr-food')
+                        <form method="POST" action="{{ route('qr.food.standby.assign', $donor) }}" class="flex items-center gap-2 shrink-0">
+                            @csrf
+                            <input type="hidden" name="sponsorship_date" value="{{ $selectedDate->toDateString() }}">
+                            <input type="hidden" name="meal_type" value="{{ $donor->preferred_meal === 'any' ? 'lunch' : $donor->preferred_meal }}">
+                            <input type="hidden" name="amount_rupees" value="3000.00">
+                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold">Assign {{ $selectedDate->format('d M') }}</button>
+                        </form>
+                    @endcan
                 </div>
             @endforeach
         </div>
@@ -197,18 +157,20 @@
                         <p class="font-bold text-slate-900">{{ $rem->foodSponsorship?->donor_name }} • {{ $rem->foodSponsorship?->donor_phone }}</p>
                         <p class="text-slate-600">Due: {{ $rem->due_date->format('d M Y') }} ({{ ucfirst($rem->frequency) }})</p>
                     </div>
-                    <div class="flex gap-2">
-                        <form method="POST" action="{{ route('food.reminders.update', $rem) }}">
-                            @csrf @method('PATCH')
-                            <input type="hidden" name="status" value="sent">
-                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Mark Sent</button>
-                        </form>
-                        <form method="POST" action="{{ route('food.reminders.update', $rem) }}">
-                            @csrf @method('PATCH')
-                            <input type="hidden" name="status" value="dismissed">
-                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold">Dismiss</button>
-                        </form>
-                    </div>
+                    @can('manage-qr-food')
+                        <div class="flex gap-2">
+                            <form method="POST" action="{{ route('qr.food.reminders.update', $rem) }}">
+                                @csrf @method('PATCH')
+                                <input type="hidden" name="status" value="sent">
+                                <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">Mark Sent</button>
+                            </form>
+                            <form method="POST" action="{{ route('qr.food.reminders.update', $rem) }}">
+                                @csrf @method('PATCH')
+                                <input type="hidden" name="status" value="dismissed">
+                                <button type="submit" class="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 text-xs font-bold">Dismiss</button>
+                            </form>
+                        </div>
+                    @endcan
                 </div>
             @endforeach
         </div>

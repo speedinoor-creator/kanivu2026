@@ -1,0 +1,8 @@
+# Hostinger deploys the repository into public_html. Route requests through Laravel's public directory.
+Options -Indexes
+RewriteEngine On
+
+RewriteRule ^\.well-known/acme-challenge/ - [L]
+RewriteRule (^|/)\. - [F,L]
+RewriteRule ^public(?:/|$) - [L]
+RewriteRule ^(.*)$ public/$1 [L]

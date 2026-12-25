@@ -1,0 +1,211 @@
+<dialog id="add-resident" x-ref="resident" aria-labelledby="resident-title"
+        @if ($errors->getBag('resident')->any()) x-init="$nextTick(() => $el.showModal())" @endif
+        class="m-auto max-h-[92dvh] w-[min(38rem,94vw)] overflow-y-auto rounded-2xl bg-white text-slate-900 shadow-xl backdrop:bg-slate-950/50">
+    <form action="{{ route('meds.residents.store') }}" method="POST">
+        @csrf
+        <input type="hidden" name="_error_bag" value="resident">
+        <header class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
+            <h2 id="resident-title" class="text-lg font-extrabold">Add Resident</h2>
+            <button type="button" aria-label="Close" @click="$refs.resident.close()" class="size-9 cursor-pointer rounded-full bg-slate-100 text-xl hover:bg-slate-200">&times;</button>
+        </header>
+        <div class="space-y-4 p-5">
+            @if ($errors->getBag('resident')->any())
+                <ul role="alert" class="list-inside list-disc rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
+                    @foreach ($errors->getBag('resident')->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            @endif
+            <div>
+                <label for="meds-full_name" class="block text-xs font-bold text-slate-600 mb-1">Full Name *</label>
+                <input id="meds-full_name" type="text" name="full_name" value="{{ old('full_name') }}" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            </div>
+            <div class="grid gap-3 sm:grid-cols-3">
+                <div>
+                    <label for="meds-age" class="block text-xs font-bold text-slate-600 mb-1">Age</label>
+                    <input id="meds-age" type="number" name="age" value="{{ old('age') }}" min="1" max="120" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label for="meds-gender" class="block text-xs font-bold text-slate-600 mb-1">Gender *</label>
+                    <select id="meds-gender" name="gender" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                        @foreach ($genders as $key => $label)
+                            <option value="{{ $key }}" @selected(old('gender') === $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label for="meds-room_number" class="block text-xs font-bold text-slate-600 mb-1">Room/Ward</label>
+                    <input id="meds-room_number" type="text" name="room_number" value="{{ old('room_number') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                </div>
+            </div>
+            <div>
+                <label for="meds-health_conditions" class="block text-xs font-bold text-slate-600 mb-1">Health Conditions</label>
+                <input id="meds-health_conditions" type="text" name="health_conditions" value="{{ old('health_conditions') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label for="meds-allergies" class="block text-xs font-bold text-slate-600 mb-1">Allergies</label>
+                <input id="meds-allergies" type="text" name="allergies" value="{{ old('allergies') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            </div>
+            <div>
+                <label for="meds-emergency_contact" class="block text-xs font-bold text-slate-600 mb-1">Emergency Contact</label>
+                <input id="meds-emergency_contact" type="text" name="emergency_contact" value="{{ old('emergency_contact') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            </div>
+        </div>
+        <footer class="sticky bottom-0 flex items-center justify-end gap-3 border-t border-slate-200 bg-white px-5 py-4 text-sm font-bold">
+            <button type="button" @click="$refs.resident.close()" class="cursor-pointer rounded-xl px-4 py-2.5 text-slate-700 hover:bg-slate-100">Cancel</button>
+            <button type="submit" class="cursor-pointer rounded-xl bg-kanivu-700 px-5 py-2.5 text-white hover:bg-kanivu-900">Save Resident</button>
+        </footer>
+    </form>
+</dialog>
+
+<dialog id="add-schedule" x-ref="schedule" aria-labelledby="schedule-title"
+        @if ($errors->getBag('schedule')->any())
+            x-init="$nextTick(() => $el.showModal())"
+        @elseif ($activeResidents->isNotEmpty())
+            x-init="if (location.hash === '#add-schedule') { history.replaceState(null, '', location.pathname + location.search); $nextTick(() => $el.showModal()) }"
+        @endif
+        class="m-auto max-h-[92dvh] w-[min(38rem,94vw)] overflow-y-auto rounded-2xl bg-white text-slate-900 shadow-xl backdrop:bg-slate-950/50">
+    <form action="{{ route('meds.schedules.store') }}" method="POST"
+          x-data="{
+              frequency: @js(old('frequency', 'daily')),
+              times: @js(array_values((array) old('administration_times', ['08:00']))),
+              setPreset(preset) {
+                  if (preset === 1) this.times = ['08:00'];
+                  if (preset === 2) this.times = ['08:00', '20:00'];
+                  if (preset === 3) this.times = ['08:00', '13:30', '20:30'];
+                  if (preset === 4) this.times = ['07:00', '12:00', '17:00', '21:30'];
+              },
+              addTime() {
+                  if (this.times.length < 8) this.times.push('12:00');
+              },
+              removeTime(idx) {
+                  if (this.times.length > 1) this.times.splice(idx, 1);
+              }
+          }">
+        @csrf
+        <input type="hidden" name="_error_bag" value="schedule">
+        <header class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
+            <h2 id="schedule-title" class="text-lg font-extrabold">Add Medicine Schedule</h2>
+            <button type="button" aria-label="Close" @click="$refs.schedule.close()" class="size-9 cursor-pointer rounded-full bg-slate-100 text-xl hover:bg-slate-200">&times;</button>
+        </header>
+        <div class="space-y-4 p-5">
+            @if ($errors->getBag('schedule')->any())
+                <ul role="alert" class="list-inside list-disc rounded-lg bg-rose-50 p-3 text-sm text-rose-800">
+                    @foreach ($errors->getBag('schedule')->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            @endif
+            <div>
+                <label for="meds-resident_id" class="block text-xs font-bold text-slate-600 mb-1">Resident *</label>
+                <select id="meds-resident_id" name="resident_id" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                    <option value="">Choose a resident</option>
+                    @foreach ($activeResidents as $res)
+                        <option value="{{ $res->id }}" @selected((string) old('resident_id') === (string) $res->id)>{{ $res->full_name }} ({{ $res->room_number ?? 'Resident' }})</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="meds-medicine_name" class="block text-xs font-bold text-slate-600 mb-1">Medicine Name *</label>
+                <input id="meds-medicine_name" type="text" name="medicine_name" value="{{ old('medicine_name') }}" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                    <label for="meds-dosage" class="block text-xs font-bold text-slate-600 mb-1">Dosage *</label>
+                    <input id="meds-dosage" type="text" name="dosage" value="{{ old('dosage') }}" placeholder="1 Tablet" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label for="meds-meal_relation" class="block text-xs font-bold text-slate-600 mb-1">Food Relation *</label>
+                    <select id="meds-meal_relation" name="meal_relation" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                        @foreach ($mealRelations as $key => $label)
+                            <option value="{{ $key }}" @selected(old('meal_relation') === $key)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                </div>
+            </div>
+
+            <!-- Frequency: Daily / Weekly / Monthly -->
+            <div>
+                <label for="meds-frequency" class="block text-xs font-bold text-slate-600 mb-1">Frequency *</label>
+                <select id="meds-frequency" name="frequency" x-model="frequency" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                    @foreach ($frequencies as $key => $label)
+                        <option value="{{ $key }}">{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <!-- Weekly Day Checkboxes -->
+            <div x-show="frequency === 'weekly'" x-transition class="bg-kanivu-50/70 border border-kanivu-100 rounded-xl p-3">
+                <p class="text-[11px] font-bold text-kanivu-800 mb-2">Select Day(s) of Week *</p>
+                <div class="flex flex-wrap gap-1.5">
+                    @foreach ($weekdays as $dayKey => $dayLabel)
+                        <label class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-kanivu-200 text-xs font-semibold text-slate-700 cursor-pointer">
+                            <input type="checkbox" name="days_of_week[]" value="{{ $dayKey }}"
+                                   @checked(in_array($dayKey, (array) old('days_of_week', []), true))
+                                   class="rounded border-slate-300 text-kanivu-700">
+                            <span>{{ $dayLabel }}</span>
+                        </label>
+                    @endforeach
+                </div>
+            </div>
+
+            <!-- Monthly Day Selector -->
+            <div x-show="frequency === 'monthly'" x-transition class="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
+                <label for="meds-day_of_month" class="block text-[11px] font-bold text-amber-900 mb-1">Day of Month *</label>
+                <select id="meds-day_of_month" name="day_of_month" class="w-full rounded-lg border border-amber-300 px-3 py-2 text-sm bg-white">
+                    @for ($d = 1; $d <= 31; $d++)
+                        <option value="{{ $d }}" @selected((int) old('day_of_month', 1) === $d)>Day {{ $d }} of every month</option>
+                    @endfor
+                </select>
+                <p class="text-[10px] text-amber-800 mt-1">Shorter months (like February) automatically use the last day of the month.</p>
+            </div>
+
+            <!-- Multiple Times per Day -->
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <label class="text-xs font-bold text-slate-700">Time Slot(s) *</label>
+                    <div class="flex items-center gap-1">
+                        <button type="button" @click="setPreset(1)" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-700 hover:bg-emerald-50 hover:border-emerald-300">1&times;</button>
+                        <button type="button" @click="setPreset(2)" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-700 hover:bg-emerald-50 hover:border-emerald-300">2&times;</button>
+                        <button type="button" @click="setPreset(3)" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-700 hover:bg-emerald-50 hover:border-emerald-300">3&times;</button>
+                        <button type="button" @click="setPreset(4)" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold text-slate-700 hover:bg-emerald-50 hover:border-emerald-300">4&times;</button>
+                    </div>
+                </div>
+
+                <template x-for="(timeVal, idx) in times" :key="idx">
+                    <div class="flex items-center gap-2">
+                        <input type="time" :name="'administration_times[' + idx + ']'" x-model="times[idx]" required
+                               :aria-label="'Time slot ' + (idx + 1)" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+                        <button type="button" x-show="times.length > 1" @click="removeTime(idx)"
+                                class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100"
+                                title="Remove time">&times;</button>
+                    </div>
+                </template>
+
+                <button type="button" @click="addTime()" x-show="times.length < 8"
+                        class="w-full py-1.5 rounded-lg border border-dashed border-emerald-400 bg-white text-emerald-700 text-xs font-bold hover:bg-emerald-50 transition">
+                    + Add Another Time
+                </button>
+            </div>
+
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                    <label for="meds-start_date" class="block text-xs font-bold text-slate-600 mb-1">Start Date *</label>
+                    <input id="meds-start_date" type="date" name="start_date" value="{{ old('start_date', today()->toDateString()) }}" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label for="meds-end_date" class="block text-xs font-bold text-slate-600 mb-1">End Date</label>
+                    <input id="meds-end_date" type="date" name="end_date" value="{{ old('end_date') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                </div>
+            </div>
+            <div>
+                <label for="meds-instructions" class="block text-xs font-bold text-slate-600 mb-1">Instructions</label>
+                <textarea id="meds-instructions" name="instructions" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('instructions') }}</textarea>
+            </div>
+        </div>
+        <footer class="sticky bottom-0 flex items-center justify-end gap-3 border-t border-slate-200 bg-white px-5 py-4 text-sm font-bold">
+            <button type="button" @click="$refs.schedule.close()" class="cursor-pointer rounded-xl px-4 py-2.5 text-slate-700 hover:bg-slate-100">Cancel</button>
+            <button type="submit" class="cursor-pointer rounded-xl bg-kanivu-700 px-5 py-2.5 text-white hover:bg-kanivu-900">Save Schedule</button>
+        </footer>
+    </form>
+</dialog>

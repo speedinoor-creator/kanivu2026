@@ -1,0 +1,282 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\FoodSponsorship;
+use App\Models\PortalRole;
+use App\Models\StandbyDonor;
+use App\Models\User;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+class FoodCalendarTest extends TestCase
+{
+    use LazilyRefreshDatabase;
+
+    private function member(string $role = 'staff'): User
+    {
+        return User::factory()->create(['username' => fake()->unique()->userName(), 'role' => $role, 'is_active' => true]);
+    }
+
+    /** @return array<string, string> */
+    private function booking(): array
+    {
+        return [
+            'sponsorship_date' => '2026-12-24',
+            'meal_type' => 'breakfast',
+            'donor_name' => 'Nisha & Vivek',
+            'donor_phone' => '5555555555',
+            'donor_email' => 'breakfast@example.org',
+            'amount_rupees' => '1250.25',
+            'occasion' => 'birthday',
+            'occasion_person_name' => 'Meera',
+            'remarks' => 'Call before 8 AM',
+            'reminder_frequency' => 'none',
+        ];
+    }
+
+    private function addStandby(): StandbyDonor
+    {
+        $this->post(route('food.standby.store'), [
+            'donor_name' => 'Standby donor', 'donor_phone' => '5555555555', 'preferred_meal' => 'breakfast',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        return StandbyDonor::firstOrFail();
+    }
+
+    public function test_the_calendar_shows_each_days_donors_including_adjacent_month_dates(): void
+    {
+        $this->actingAs($this->member());
+        $this->post(route('food.sponsorships.store'), $this->booking())->assertSessionHasNoErrors();
+        $this->post(route('food.sponsorships.store'), [
+            'meal_type' => 'lunch', 'donor_name' => 'Lunch donor',
+        ] + $this->booking())->assertSessionHasNoErrors();
+        $this->post(route('food.sponsorships.store'), [
+            'sponsorship_date' => '2027-01-01', 'donor_name' => 'New year donor',
+        ] + $this->booking())->assertSessionHasNoErrors();
+
+        $this->get('/admin/food?month=2026-12')->assertOk()
+            ->assertSee('View donors for 24 December 2026, 2 bookings')
+            ->assertSeeInOrder([
+                'Thursday, 24 December 2026', 'Nisha & Vivek', '5555555555', 'breakfast@example.org',
+                '₹1,250.25', 'Meera', 'Call before 8 AM', 'Lunch donor',
+                'Friday, 25 December 2026', 'No meal sponsorships booked for this date.',
+                'Friday, 1 January 2027', 'New year donor', 'Sponsorships in December 2026', '2 record(s)',
+            ])
+            ->assertSee(route('food.sponsorships.edit', FoodSponsorship::firstOrFail()));
+    }
+
+    public function test_invalid_booking_returns_to_the_dialog_with_the_donor_and_schedule(): void
+    {
+        $this->actingAs($this->member())->from(route('food.index'))->post(route('food.sponsorships.store'), [
+            'booking_type' => 'weekly_pattern',
+            'end_date' => '2026-12-31',
+        ] + $this->booking())->assertSessionHasErrors('repeat_weekdays');
+
+        $this->withCookie(session()->getName(), session()->getId())->get(route('food.index'))->assertOk()
+            ->assertSeeInOrder([
+                'aria-controls="book-meal"',
+                '<dialog id="book-meal"',
+                'Select at least one day of the week.',
+                'value="weekly_pattern" selected',
+                'value="Nisha &amp; Vivek"',
+                'Book All Matching Dates',
+                '</dialog>',
+            ], false);
+        $this->assertDatabaseCount('food_sponsorships', 0);
+    }
+
+    public function test_editing_one_booking_moves_it_to_the_new_date_and_preserves_the_rest_of_the_series(): void
+    {
+        $creator = $this->member();
+        $this->actingAs($creator)->post(route('food.sponsorships.store'), [
+            'booking_type' => 'range', 'end_date' => '2026-12-25', 'reminder_frequency' => 'monthly',
+        ] + $this->booking())->assertSessionHasNoErrors();
+        $booking = FoodSponsorship::firstOrFail();
+        $other = FoodSponsorship::whereDate('sponsorship_date', '2026-12-25')->firstOrFail();
+        $editor = $this->member('admin');
+
+        $this->actingAs($editor)->get(route('food.sponsorships.edit', $booking))->assertOk()
+            ->assertSee('Nisha & Vivek')->assertSee('1250.25')->assertSee('2027-01-24')
+            ->assertSee('Other dates in this series will stay the same.');
+
+        $this->patch(route('food.sponsorships.update', $booking), [
+            'sponsorship_date' => '2027-01-31', 'meal_type' => 'dinner', 'donor_name' => 'Updated sponsor',
+            'donor_phone' => '5555551234', 'donor_email' => '', 'amount_rupees' => '975.05',
+            'occasion' => 'memorial', 'occasion_person_name' => 'Anil', 'remarks' => 'Evening',
+            'reminder_frequency' => 'monthly', 'next_reminder_date' => '',
+            'batch_group_id' => null, 'created_by' => $editor->id, 'status' => 'cancelled',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('food.index', ['month' => '2027-01']))
+            ->assertSessionHas('updated_day', '2027-01-31');
+
+        $this->assertDatabaseCount('food_sponsorships', 2);
+        $this->assertDatabaseHas('food_sponsorships', [
+            'id' => $booking->id, 'meal_type' => 'dinner', 'donor_name' => 'Updated sponsor',
+            'donor_phone' => '5555551234', 'donor_email' => null, 'amount_paise' => 97505,
+            'occasion' => 'memorial', 'occasion_person_name' => 'Anil', 'remarks' => 'Evening',
+            'batch_group_id' => $other->batch_group_id, 'created_by' => $creator->id, 'status' => 'confirmed',
+        ]);
+        $this->assertSame('2027-01-31', $booking->refresh()->sponsorship_date->toDateString());
+        $this->assertSame('2027-02-28', $booking->next_reminder_date->toDateString());
+        $this->assertSame('Nisha & Vivek', $other->refresh()->donor_name);
+        $this->assertSame('none', $other->reminder_frequency);
+        $this->get('/admin/food?month=2027-01')->assertOk()->assertSee('Sponsorship updated.')->assertSee('Updated sponsor');
+    }
+
+    public function test_standby_edits_preserve_existing_assignments_and_paused_status(): void
+    {
+        $this->actingAs($this->member());
+        $donor = $this->addStandby();
+        $this->post(route('food.standby.assign', $donor), [
+            'sponsorship_date' => '2026-12-24', 'meal_type' => 'breakfast',
+        ])->assertSessionHasNoErrors();
+        $this->patch(route('food.standby.toggle', $donor))->assertRedirect();
+        $this->get(route('food.standby.edit', $donor))->assertOk()->assertSee('Standby donor');
+        $this->patch(route('food.standby.update', ['standbyDonor' => $donor, 'month' => '2026-12']), [
+            'donor_name' => 'New contact', 'donor_phone' => '5555551234', 'donor_email' => 'new@example.org',
+            'preferred_meal' => 'dinner', 'notes' => 'Call after 5 PM', 'is_active' => true,
+        ])->assertSessionHasNoErrors()->assertRedirect(route('food.index', ['month' => '2026-12']));
+
+        $this->assertDatabaseHas('standby_donors', [
+            'id' => $donor->id, 'donor_name' => 'New contact', 'donor_phone' => '5555551234',
+            'donor_email' => 'new@example.org', 'preferred_meal' => 'dinner', 'notes' => 'Call after 5 PM', 'is_active' => false,
+        ]);
+        $this->assertDatabaseHas('food_sponsorships', ['donor_name' => 'Standby donor', 'donor_phone' => '5555555555']);
+    }
+
+    public function test_food_readers_can_see_details_but_cannot_edit_even_with_full_qr_access(): void
+    {
+        $this->actingAs($this->member())->post(route('food.sponsorships.store'), $this->booking())->assertSessionHasNoErrors();
+        $booking = FoodSponsorship::firstOrFail();
+        $standby = $this->addStandby();
+        $role = PortalRole::factory()->create(['permissions' => ['food' => 'read', 'qr-food' => 'full']]);
+        $this->actingAs($this->member($role->id))->get('/admin/food?month=2026-12')->assertOk()
+            ->assertSee('Call before 8 AM')->assertDontSee(route('food.sponsorships.edit', $booking))
+            ->assertDontSee(route('food.standby.edit', $standby))
+            ->assertDontSee('id="book-meal"', false);
+        $this->get(route('food.sponsorships.edit', $booking))->assertForbidden();
+        $this->patch(route('food.sponsorships.update', $booking), ['donor_name' => 'Changed'] + $this->booking())->assertForbidden();
+        $this->get(route('food.standby.edit', $standby))->assertForbidden();
+        $this->patch(route('food.standby.update', $standby), ['preferred_meal' => 'dinner'] + $this->booking())->assertForbidden();
+        $this->assertSame('Nisha & Vivek', $booking->fresh()->donor_name);
+        $this->assertSame('Standby donor', $standby->fresh()->donor_name);
+    }
+
+    public function test_invalid_dates_amounts_and_contact_details_do_not_overwrite_bookings(): void
+    {
+        $this->actingAs($this->member())->post(route('food.sponsorships.store'), $this->booking())->assertSessionHasNoErrors();
+        $booking = FoodSponsorship::firstOrFail();
+        $this->patch(route('food.sponsorships.update', $booking), [
+            'donor_name' => 'Changed', 'sponsorship_date' => '2026-02-30', 'amount_rupees' => '75.005',
+            'donor_phone' => '', 'donor_email' => 'invalid',
+        ] + $this->booking())->assertSessionHasErrors(['sponsorship_date', 'amount_rupees', 'donor_phone', 'donor_email']);
+        $this->assertSame('Nisha & Vivek', $booking->fresh()->donor_name);
+    }
+
+    public function test_a_weekly_booking_can_cover_two_days_per_week_across_months(): void
+    {
+        $this->actingAs($this->member())->post(route('food.sponsorships.store'), [
+            'booking_type' => 'weekly_pattern', 'repeat_weekdays' => ['mon', 'thu'],
+            'sponsorship_date' => '2026-12-28', 'end_date' => '2027-01-07',
+            'reminder_frequency' => 'yearly',
+        ] + $this->booking())->assertSessionHasNoErrors()->assertRedirect(route('food.index', ['month' => '2026-12']));
+
+        $rows = FoodSponsorship::orderBy('sponsorship_date')->get();
+        $this->assertSame(['2026-12-28', '2026-12-31', '2027-01-04', '2027-01-07'],
+            $rows->map(fn (FoodSponsorship $row): string => $row->sponsorship_date->toDateString())->all());
+        $this->assertNotNull($rows->first()->batch_group_id);
+        $this->assertCount(1, $rows->unique('batch_group_id'));
+        $this->assertSame(500100, $rows->sum('amount_paise'));
+        $this->assertSame(['yearly', 'none', 'none', 'none'], $rows->pluck('reminder_frequency')->all());
+
+        $this->get('/admin/food?month=2027-01')->assertOk()
+            ->assertSee('View donors for 4 January 2027, 1 booking')
+            ->assertSee('View donors for 5 January 2027, 0 bookings')
+            ->assertSee('View donors for 7 January 2027, 1 booking');
+    }
+
+    public function test_the_qr_form_can_book_all_sundays_in_a_year_with_one_reminder_schedule(): void
+    {
+        $this->actingAs($this->member())->get('/qr/food')->assertOk()->assertSee('Full year')->assertSee('repeat_weekdays[]');
+        $this->post(route('qr.food.sponsorships.store'), [
+            'booking_type' => 'weekly_pattern', 'repeat_weekdays' => ['sun'],
+            'sponsorship_date' => '2027-01-01', 'end_date' => '2027-12-31', 'reminder_frequency' => 'yearly',
+        ] + $this->booking())->assertSessionHasNoErrors()->assertRedirect(route('qr.food', ['date' => '2027-01-03']));
+
+        $dates = FoodSponsorship::orderBy('sponsorship_date')->get();
+        $this->assertCount(52, $dates);
+        $this->assertTrue($dates->every(fn (FoodSponsorship $row): bool => $row->sponsorship_date->isSunday()));
+        $this->assertSame('2027-12-26', $dates->last()->sponsorship_date->toDateString());
+        $this->assertCount(1, $dates->whereNotNull('next_reminder_date'));
+        $this->get('/admin/food?month=2027-12&scope=all&sort=date_desc')->assertOk()
+            ->assertSee('View donors for 26 December 2027, 1 booking')
+            ->assertSee('52 record(s)');
+    }
+
+    public function test_a_full_month_remains_on_the_calendar_while_the_table_is_filtered_sorted_and_paginated(): void
+    {
+        $this->actingAs($this->member())->post(route('food.sponsorships.store'), [
+            'booking_type' => 'range', 'sponsorship_date' => '2028-02-01', 'end_date' => '2028-02-29',
+        ] + $this->booking())->assertSessionHasNoErrors();
+        $this->post(route('food.sponsorships.store'), [
+            'sponsorship_date' => '2028-02-01', 'donor_name' => 'Another sponsor', 'amount_rupees' => '4000',
+            'donor_phone' => '4444444444',
+        ] + $this->booking())->assertSessionHasNoErrors();
+
+        $response = $this->get('/admin/food?month=2028-02&search=Nisha&sort=date_desc&page=2');
+        $response->assertOk()->assertSee('View donors for 1 February 2028, 2 bookings')
+            ->assertSee('View donors for 29 February 2028, 1 booking');
+        $page = $response->viewData('sponsorships');
+        $this->assertSame(29, $page->total());
+        $this->assertCount(10, $page);
+        $this->assertSame('2028-02-19', $page->first()->sponsorship_date->toDateString());
+        $this->assertStringContainsString('search=Nisha', $page->nextPageUrl());
+        $this->assertStringContainsString('sort=date_desc', $page->nextPageUrl());
+        $this->assertStringEndsWith('#sponsorships', $page->nextPageUrl());
+
+        $byAmount = $this->get('/admin/food?month=2028-02&sort=amount_desc')->assertOk()->viewData('sponsorships');
+        $this->assertSame('Another sponsor', $byAmount->first()->donor_name);
+        $byPhone = $this->get('/admin/food?month=2028-02&search=44444')->assertOk()->viewData('sponsorships');
+        $this->assertSame(1, $byPhone->total());
+    }
+
+    public static function invalidSchedules(): array
+    {
+        return [
+            'missing weekdays' => [[], 'repeat_weekdays'],
+            'duplicate weekday' => [['repeat_weekdays' => ['thu', 'thu']], 'repeat_weekdays.0'],
+            'unknown weekday' => [['repeat_weekdays' => ['abc']], 'repeat_weekdays.0'],
+            'no matches' => [['repeat_weekdays' => ['mon']], 'repeat_weekdays'],
+            'reversed dates' => [['end_date' => '2026-12-23', 'repeat_weekdays' => ['thu']], 'end_date'],
+            'too many bookings' => [['booking_type' => 'range', 'end_date' => '2028-01-01'], 'end_date'],
+        ];
+    }
+
+    /** @param array<string, string|list<string>> $input */
+    #[DataProvider('invalidSchedules')]
+    public function test_an_invalid_schedule_does_not_save_partial_bookings(array $input, string $field): void
+    {
+        $this->actingAs($this->member())->post(route('food.sponsorships.store'), $input + [
+            'booking_type' => 'weekly_pattern', 'end_date' => '2026-12-25',
+        ] + $this->booking())->assertSessionHasErrors($field);
+        $this->assertDatabaseCount('food_sponsorships', 0);
+    }
+
+    public function test_standby_donors_have_independent_search_order_and_pagination(): void
+    {
+        $this->actingAs($this->member());
+        foreach (range(1, 11) as $number) {
+            $this->post(route('food.standby.store'), [
+                'donor_name' => sprintf('Family %02d', $number), 'donor_phone' => '5555555555', 'preferred_meal' => 'lunch',
+            ])->assertSessionHasNoErrors();
+        }
+        $this->addStandby();
+
+        $page = $this->get('/admin/food?standby_search=Family&standby_sort=desc&standby_page=2')
+            ->assertOk()->viewData('standbyDonors');
+        $this->assertSame(11, $page->total());
+        $this->assertSame('Family 01', $page->first()->donor_name);
+        $this->assertStringEndsWith('#standby-donors', $page->previousPageUrl());
+    }
+}

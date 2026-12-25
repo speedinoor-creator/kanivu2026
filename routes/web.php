@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccountingController;
 use App\Http\Controllers\Admin\CmsController;
+use App\Http\Controllers\Admin\PortalRoleController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
@@ -26,35 +27,40 @@ Route::middleware('guest')->group(function (): void {
 });
 Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
 
-// QR Entry Routes (triggers auth -> intended redirect back here after login)
-Route::middleware(['auth', 'role:admin,staff'])->group(function (): void {
-    Route::get('/qr/food', [FoodSponsorshipController::class, 'qrPortal'])->name('qr.food');
-});
-
-Route::middleware(['auth', 'role:admin,caretaker'])->group(function (): void {
-    Route::get('/qr/meds', [MedicineController::class, 'qrPortal'])->name('qr.meds');
-});
-
 // Authenticated Staff / Admin Portal
-Route::middleware(['auth'])->group(function (): void {
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+Route::middleware(['auth', 'role'])->group(function (): void {
+    Route::get('/dashboard', [DashboardController::class, 'index'])->can('view-dashboard')->name('dashboard');
+    Route::get('/admin/qr-codes', [QrPortalController::class, 'codes'])->can('view-qr-codes')->name('admin.qr-codes');
 
-    Route::middleware('role:admin,staff,caretaker')->group(function (): void {
-        Route::get('/admin/qr-codes', [QrPortalController::class, 'codes'])->name('admin.qr-codes');
+    Route::get('/qr/food', [FoodSponsorshipController::class, 'qrPortal'])->can('view-qr-food')->name('qr.food');
+    Route::middleware('can:manage-qr-food')->group(function (): void {
+        Route::post('/qr/food/sponsorships', [FoodSponsorshipController::class, 'store'])->name('qr.food.sponsorships.store');
+        Route::patch('/qr/food/reminders/{reminder}', [FoodSponsorshipController::class, 'updateReminderStatus'])->name('qr.food.reminders.update');
+        Route::post('/qr/food/standby/{standbyDonor}/assign', [FoodSponsorshipController::class, 'assignStandby'])->name('qr.food.standby.assign');
+    });
+
+    Route::get('/qr/meds', [MedicineController::class, 'qrPortal'])->can('view-qr-meds')->name('qr.meds');
+    Route::middleware('can:manage-qr-meds')->group(function (): void {
+        Route::post('/qr/meds/schedules', [MedicineController::class, 'storeSchedule'])->name('qr.meds.schedules.store');
+        Route::post('/qr/meds/schedules/{schedule}/log', [MedicineController::class, 'logDose'])->name('qr.meds.schedules.log');
     });
 
     // Food Sponsorship & Donor Reminders
-    Route::middleware('role:admin,staff')->group(function (): void {
-        Route::get('/admin/food', [FoodSponsorshipController::class, 'index'])->name('food.index');
-        Route::get('/admin/food/export', [FoodSponsorshipController::class, 'exportExcel'])->name('food.export');
-        Route::get('/admin/food/print', [FoodSponsorshipController::class, 'printReport'])->name('food.print');
+    Route::get('/admin/food', [FoodSponsorshipController::class, 'index'])->can('view-food')->name('food.index');
+    Route::get('/admin/food/export', [FoodSponsorshipController::class, 'exportExcel'])->can('view-food')->name('food.export');
+    Route::get('/admin/food/print', [FoodSponsorshipController::class, 'printReport'])->can('view-food')->name('food.print');
+    Route::middleware('can:manage-food')->group(function (): void {
         Route::post('/food/sponsorships', [FoodSponsorshipController::class, 'store'])->name('food.sponsorships.store');
+        Route::get('/admin/food/sponsorships/{sponsorship}/edit', [FoodSponsorshipController::class, 'edit'])->name('food.sponsorships.edit');
+        Route::patch('/food/sponsorships/{sponsorship}', [FoodSponsorshipController::class, 'update'])->name('food.sponsorships.update');
         Route::patch('/food/sponsorships/{sponsorship}/status', [FoodSponsorshipController::class, 'updateStatus'])->name('food.sponsorships.status');
         Route::delete('/food/sponsorships/{sponsorship}', [FoodSponsorshipController::class, 'destroy'])->name('food.sponsorships.destroy');
         Route::delete('/food/batches/{batchGroupId}', [FoodSponsorshipController::class, 'destroyBatch'])->name('food.batches.destroy');
         Route::patch('/food/reminders/{reminder}', [FoodSponsorshipController::class, 'updateReminderStatus'])->name('food.reminders.update');
         Route::post('/food/reminders/generate', [FoodSponsorshipController::class, 'generateRemindersNow'])->name('food.reminders.generate');
         Route::post('/food/standby', [FoodSponsorshipController::class, 'storeStandby'])->name('food.standby.store');
+        Route::get('/admin/food/standby/{standbyDonor}/edit', [FoodSponsorshipController::class, 'editStandby'])->name('food.standby.edit');
+        Route::patch('/food/standby/{standbyDonor}', [FoodSponsorshipController::class, 'updateStandby'])->name('food.standby.update');
         Route::patch('/food/standby/{standbyDonor}/toggle', [FoodSponsorshipController::class, 'toggleStandby'])->name('food.standby.toggle');
         Route::patch('/food/standby/{standbyDonor}/called', [FoodSponsorshipController::class, 'markStandbyCalled'])->name('food.standby.called');
         Route::post('/food/standby/{standbyDonor}/assign', [FoodSponsorshipController::class, 'assignStandby'])->name('food.standby.assign');
@@ -62,8 +68,8 @@ Route::middleware(['auth'])->group(function (): void {
     });
 
     // Medicine Management System
-    Route::middleware('role:admin,caretaker')->group(function (): void {
-        Route::get('/admin/meds', [MedicineController::class, 'index'])->name('meds.index');
+    Route::get('/admin/meds', [MedicineController::class, 'index'])->can('view-meds')->name('meds.index');
+    Route::middleware('can:manage-meds')->group(function (): void {
         Route::post('/meds/residents', [MedicineController::class, 'storeResident'])->name('meds.residents.store');
         Route::patch('/meds/residents/{resident}/toggle', [MedicineController::class, 'toggleResident'])->name('meds.residents.toggle');
         Route::post('/meds/schedules', [MedicineController::class, 'storeSchedule'])->name('meds.schedules.store');
@@ -73,18 +79,18 @@ Route::middleware(['auth'])->group(function (): void {
     });
 
     // Ledger-Based Accounting & Audit Module
-    Route::middleware('role:admin,accountant')->group(function (): void {
-        Route::get('/admin/accounting', [AccountingController::class, 'index'])->name('accounting.index');
+    Route::get('/admin/accounting', [AccountingController::class, 'index'])->can('view-accounting')->name('accounting.index');
+    Route::get('/admin/accounting/export', [AccountingController::class, 'exportCsv'])->can('view-accounting')->name('accounting.export');
+    Route::get('/admin/accounting/print', [AccountingController::class, 'printStatement'])->can('view-accounting')->name('accounting.print');
+    Route::middleware('can:manage-accounting')->group(function (): void {
         Route::post('/admin/accounting/ledgers', [AccountingController::class, 'storeLedger'])->name('accounting.ledgers.store');
         Route::post('/admin/accounting/transactions', [AccountingController::class, 'storeTransaction'])->name('accounting.transactions.store');
         Route::delete('/admin/accounting/transactions/{transaction}', [AccountingController::class, 'destroyTransaction'])->name('accounting.transactions.destroy');
-        Route::get('/admin/accounting/export', [AccountingController::class, 'exportCsv'])->name('accounting.export');
-        Route::get('/admin/accounting/print', [AccountingController::class, 'printStatement'])->name('accounting.print');
     });
 
     // Website CMS & Inquiries
-    Route::middleware('role:admin,staff')->group(function (): void {
-        Route::get('/admin/cms', [CmsController::class, 'index'])->name('admin.cms.index');
+    Route::get('/admin/cms', [CmsController::class, 'index'])->can('view-cms')->name('admin.cms.index');
+    Route::middleware('can:manage-cms')->group(function (): void {
         Route::put('/admin/cms/pages/{page}', [CmsController::class, 'updatePage'])->name('admin.cms.pages.update');
         Route::patch('/admin/cms/home/{section}', [CmsController::class, 'updateHomeSection'])->name('admin.cms.home.update');
         Route::post('/admin/cms/announcements', [CmsController::class, 'storeAnnouncement'])->name('admin.cms.announcements.store');
@@ -98,7 +104,13 @@ Route::middleware(['auth'])->group(function (): void {
     });
 
     // Admin-only User & Role Management
-    Route::middleware('role:admin')->group(function (): void {
+    Route::middleware('can:manage-users')->group(function (): void {
+        Route::get('/admin/roles', [PortalRoleController::class, 'index'])->name('admin.roles.index');
+        Route::post('/admin/roles/setup', [PortalRoleController::class, 'setup'])->middleware('throttle:5,1')->name('admin.roles.setup');
+        Route::post('/admin/roles', [PortalRoleController::class, 'store'])->name('admin.roles.store');
+        Route::get('/admin/roles/{role}/edit', [PortalRoleController::class, 'index'])->name('admin.roles.edit');
+        Route::patch('/admin/roles/{role}', [PortalRoleController::class, 'update'])->name('admin.roles.update');
+
         Route::get('/admin/users', [UserController::class, 'index'])->name('admin.users.index');
         Route::post('/admin/users', [UserController::class, 'store'])->name('admin.users.store');
         Route::get('/admin/users/{editing}/edit', [UserController::class, 'index'])->name('admin.users.edit');

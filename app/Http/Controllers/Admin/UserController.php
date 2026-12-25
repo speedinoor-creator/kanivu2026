@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UserRolesRequest;
+use App\Models\PortalRole;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,9 +15,25 @@ class UserController extends Controller
 {
     public function index(?User $editing = null): View
     {
+        $rolesReady = PortalRole::isReady();
+        $customRoles = $rolesReady ? PortalRole::orderBy('name')->get() : collect();
+        $access = [User::ROLE_ADMIN => ['full' => ['All pages, including Users & Roles']]];
+        foreach (User::DEFAULT_PAGES as $key => $pages) {
+            foreach ($pages as $page) {
+                $access[$key]['full'][] = PortalRole::PAGES[$page]['label'];
+            }
+        }
+        foreach ($customRoles as $role) {
+            foreach ($role->permissions as $page => $level) {
+                $access[$role->id][$level][] = PortalRole::PAGES[$page]['label'];
+            }
+        }
+
         return view('admin.users.index', [
+            'rolesReady' => $rolesReady,
             'users' => User::orderBy('role')->orderBy('name')->get(),
-            'roles' => User::ROLES,
+            'roles' => User::ROLES + $customRoles->pluck('name', 'id')->all(),
+            'access' => $access,
             'editing' => $editing,
         ]);
     }

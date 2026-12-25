@@ -20,35 +20,38 @@ class DashboardController extends Controller
         $user = $request->user();
         $today = today();
 
-        $todaysMealsCount = FoodSponsorship::active()->forDate($today)->count();
-        $pendingRemindersCount = DonorReminder::pending()->count();
-        $openInquiriesCount = Inquiry::whereIn('status', ['new', 'in_review'])->count();
-        $activeResidentsCount = Resident::active()->count();
-        $todaySchedulesCount = MedicineSchedule::query()
-            ->whereHas('resident', fn ($q) => $q->where('is_active', true))
-            ->activeOnDate($today)
-            ->get()
-            ->filter(fn (MedicineSchedule $s) => $s->isDueOnDate($today))
-            ->count();
-        $todayDosesGivenCount = MedicineLog::forDate($today->toDateString())->where('status', 'given')->count();
+        $data = ['user' => $user];
 
-        $monthStart = $today->copy()->startOfMonth()->toDateString();
-        $monthEnd = $today->copy()->endOfMonth()->toDateString();
-        $monthCreditPaise = (int) LedgerTransaction::dateRange($monthStart, $monthEnd)->credits()->sum('amount_paise');
-        $monthDebitPaise = (int) LedgerTransaction::dateRange($monthStart, $monthEnd)->debits()->sum('amount_paise');
+        if ($user->can('view-food')) {
+            $data['todaysMealsCount'] = FoodSponsorship::active()->forDate($today)->count();
+            $data['pendingRemindersCount'] = DonorReminder::pending()->count();
+        }
 
-        return view('dashboard', [
-            'user' => $user,
-            'todaysMealsCount' => $todaysMealsCount,
-            'pendingRemindersCount' => $pendingRemindersCount,
-            'openInquiriesCount' => $openInquiriesCount,
-            'activeResidentsCount' => $activeResidentsCount,
-            'todaySchedulesCount' => $todaySchedulesCount,
-            'todayDosesGivenCount' => $todayDosesGivenCount,
-            'monthCreditFormatted' => Money::format($monthCreditPaise),
-            'monthDebitFormatted' => Money::format($monthDebitPaise),
-            'monthNetFormatted' => Money::format($monthCreditPaise - $monthDebitPaise),
-        ]);
+        if ($user->can('view-cms')) {
+            $data['openInquiriesCount'] = Inquiry::whereIn('status', ['new', 'in_review'])->count();
+        }
+
+        if ($user->can('view-meds')) {
+            $data['activeResidentsCount'] = Resident::active()->count();
+            $data['todaySchedulesCount'] = MedicineSchedule::query()
+                ->whereRelation('resident', 'is_active', true)
+                ->activeOnDate($today)
+                ->get()
+                ->filter(fn (MedicineSchedule $schedule): bool => $schedule->isDueOnDate($today))
+                ->count();
+            $data['todayDosesGivenCount'] = MedicineLog::forDate($today->toDateString())->where('status', 'given')->count();
+        }
+
+        if ($user->can('view-accounting')) {
+            $monthStart = $today->copy()->startOfMonth()->toDateString();
+            $monthEnd = $today->copy()->endOfMonth()->toDateString();
+            $monthCreditPaise = (int) LedgerTransaction::dateRange($monthStart, $monthEnd)->credits()->sum('amount_paise');
+            $monthDebitPaise = (int) LedgerTransaction::dateRange($monthStart, $monthEnd)->debits()->sum('amount_paise');
+            $data['monthCreditFormatted'] = Money::format($monthCreditPaise);
+            $data['monthDebitFormatted'] = Money::format($monthDebitPaise);
+            $data['monthNetFormatted'] = Money::format($monthCreditPaise - $monthDebitPaise);
+        }
+
+        return view('dashboard', $data);
     }
 }
-

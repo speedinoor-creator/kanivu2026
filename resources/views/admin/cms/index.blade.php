@@ -1,4 +1,4 @@
-@extends('layouts.portal')
+@extends('layouts.portal', ['portalPage' => 'cms'])
 
 @section('title', 'Website CMS & Inquiries • KANIVU Trust')
 
@@ -15,7 +15,7 @@
     <header class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
             <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Website CMS</h1>
-            <p class="mt-1 text-sm text-slate-500">Manage the public website and visitor inquiries.</p>
+            <p class="mt-1 text-sm text-slate-500">Public pages, announcements, photos and visitor inquiries.</p>
         </div>
         <nav aria-label="Website sections" class="flex max-w-full flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 text-xs font-bold">
             <button type="button" @click="selectTab('home')" :aria-pressed="tab === 'home'"
@@ -41,12 +41,16 @@
                         <h2 class="font-extrabold text-slate-900">Home Page</h2>
                         <p class="mt-1 text-sm text-slate-500">{{ $page->title }}</p>
                     </div>
-                    <button type="button" @click="selectTab('home')" class="cursor-pointer rounded-xl bg-kanivu-700 px-4 py-2.5 text-xs font-bold text-white">Edit Home Page</button>
+                    <button type="button" @click="selectTab('home')" class="cursor-pointer rounded-xl bg-kanivu-700 px-4 py-2.5 text-xs font-bold text-white">{{ auth()->user()->can('manage-cms') ? 'Edit' : 'View' }} Home Page</button>
                 </div>
                 @continue
             @endif
-            <form method="POST" action="{{ route('admin.cms.pages.update', $page) }}" class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-                @csrf @method('PUT')
+            @can('manage-cms')
+                <form method="POST" action="{{ route('admin.cms.pages.update', $page) }}" class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+                    @csrf @method('PUT')
+            @else
+                <fieldset disabled class="min-w-0 space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+            @endcan
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <div>
                         <span class="text-xs font-mono font-bold uppercase px-2 py-0.5 rounded bg-kanivu-50 text-kanivu-700">/{{ $page->slug === 'home' ? '' : $page->slug }}</span>
@@ -111,15 +115,22 @@
                     </div>
                 @endif
 
-                <div class="flex justify-end">
-                    <button type="submit" class="px-5 py-2 rounded-xl bg-kanivu-700 hover:bg-kanivu-900 text-white text-xs font-bold">Save {{ ucfirst($page->slug) }} Page</button>
-                </div>
-            </form>
+                @can('manage-cms')
+                    <div class="flex justify-end">
+                        <button type="submit" class="px-5 py-2 rounded-xl bg-kanivu-700 hover:bg-kanivu-900 text-white text-xs font-bold">Save {{ ucfirst($page->slug) }} Page</button>
+                    </div>
+                @endcan
+            @can('manage-cms')
+                </form>
+            @else
+                </fieldset>
+            @endcan
         @endforeach
     </div>
 
     <!-- TAB 2: ANNOUNCEMENTS -->
     <div x-show="tab === 'announcements'" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+    @can('manage-cms')
         <form method="POST" action="{{ $editingNews ? route('admin.cms.announcements.update', $editingNews) : route('admin.cms.announcements.store') }}" class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 space-y-3 h-fit">
             @csrf
             @if ($editingNews)
@@ -153,9 +164,9 @@
                 <a href="{{ route('admin.cms.index', ['tab' => 'announcements']) }}" class="block text-center text-xs font-bold text-kanivu-700">Cancel</a>
             @endif
         </form>
-
-        <div class="lg:col-span-8 space-y-3">
-            @foreach ($announcements as $ann)
+    @endcan
+        <div class="{{ auth()->user()->can('manage-cms') ? 'lg:col-span-8' : 'lg:col-span-12' }} space-y-3">
+            @forelse ($announcements as $ann)
                 <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row items-start justify-between gap-4">
                     <div>
                         <div class="flex items-center gap-2 text-xs">
@@ -166,19 +177,23 @@
                         <h3 class="font-bold text-slate-900 mt-1">{{ $ann->title }}</h3>
                         <p class="text-xs text-slate-600 mt-1">{{ $ann->summary }}</p>
                     </div>
-                    <div class="flex gap-2 shrink-0">
-                        <a href="{{ route('admin.cms.index', ['tab' => 'announcements', 'edit' => $ann->id]) }}" class="px-3 py-1.5 rounded-lg bg-kanivu-50 text-kanivu-700 text-xs font-bold">Edit</a>
-                        <form method="POST" action="{{ route('admin.cms.announcements.toggle', $ann) }}">
-                            @csrf @method('PATCH')
-                            <button type="submit" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold">{{ $ann->is_active ? 'Hide' : 'Show' }}</button>
-                        </form>
-                        <form method="POST" action="{{ route('admin.cms.announcements.destroy', $ann) }}" onsubmit="return confirm('Delete announcement?')">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">Delete</button>
-                        </form>
-                    </div>
+                    @can('manage-cms')
+                        <div class="flex gap-2 shrink-0">
+                            <a href="{{ route('admin.cms.index', ['tab' => 'announcements', 'edit' => $ann->id]) }}" class="px-3 py-1.5 rounded-lg bg-kanivu-50 text-kanivu-700 text-xs font-bold">Edit</a>
+                            <form method="POST" action="{{ route('admin.cms.announcements.toggle', $ann) }}">
+                                @csrf @method('PATCH')
+                                <button type="submit" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold">{{ $ann->is_active ? 'Hide' : 'Show' }}</button>
+                            </form>
+                            <form method="POST" action="{{ route('admin.cms.announcements.destroy', $ann) }}" onsubmit="return confirm('Delete announcement?')">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">Delete</button>
+                            </form>
+                        </div>
+                    @endcan
                 </div>
-            @endforeach
+            @empty
+                <p class="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">No announcements yet.</p>
+            @endforelse
         </div>
     </div>
 
@@ -190,8 +205,12 @@
     <!-- TAB 4: INQUIRIES -->
     <div x-show="tab === 'inquiries'" class="space-y-4">
         @forelse ($inquiries as $inq)
-            <form method="POST" action="{{ route('admin.cms.inquiries.update', $inq) }}" class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-                @csrf @method('PATCH')
+            @can('manage-cms')
+                <form method="POST" action="{{ route('admin.cms.inquiries.update', $inq) }}" class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+                    @csrf @method('PATCH')
+            @else
+                <fieldset disabled class="min-w-0 space-y-3 rounded-2xl border border-slate-200 bg-white p-5">
+            @endcan
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                     <div>
                         <span class="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-kanivu-100 text-kanivu-800">{{ $inq->typeLabel() }}</span>
@@ -207,9 +226,15 @@
                 <p class="text-sm text-slate-700 bg-slate-50 rounded-xl p-3">{{ $inq->message }}</p>
                 <div class="flex flex-col sm:flex-row gap-2">
                     <input type="text" name="admin_notes" value="{{ $inq->admin_notes }}" placeholder="Staff follow-up notes..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-xs">
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Update Inquiry</button>
+                    @can('manage-cms')
+                        <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">Update Inquiry</button>
+                    @endcan
                 </div>
-            </form>
+            @can('manage-cms')
+                </form>
+            @else
+                </fieldset>
+            @endcan
         @empty
             <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-sm">No website inquiries yet.</div>
         @endforelse

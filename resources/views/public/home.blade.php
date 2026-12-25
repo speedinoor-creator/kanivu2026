@@ -9,7 +9,7 @@
          style="background-image: url('{{ asset($home['hero']['background_image']) }}'); background-size: cover; background-position: 68% 20%;">
 
     <!-- Directional Dark Gradient Overlay (Left darker for crisp white text, fading right so caregiver & elder stay bright) -->
-    <div class="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/75 via-black/40 to-transparent"></div>
+    <div class="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/85 via-black/50 to-black/15"></div>
     <div class="pointer-events-none absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-black/45 via-black/15 to-transparent"></div>
 
     <!-- Hero Content Directly Over Image on Left (Centered in first 100vh) -->
@@ -19,12 +19,12 @@
                 {{ $home['hero']['eyebrow'] }}
             </p>
 
-            <h1 class="hero-anim-title font-display text-5xl sm:text-6xl lg:text-[72px] font-bold uppercase tracking-tight text-white leading-[1.03] [text-shadow:0_2px_16px_rgba(0,0,0,0.35)]">
+            <h1 class="hero-anim-title font-display text-[clamp(2rem,8vw,4.5rem)] font-bold uppercase tracking-tight text-white leading-[1.03] [overflow-wrap:anywhere] [text-shadow:0_2px_16px_rgba(0,0,0,0.35)]">
                 {{ $home['hero']['heading_line_1'] }}<br>
                 {{ $home['hero']['heading_line_2'] }}
             </h1>
 
-            <p class="hero-anim-desc text-base sm:text-[19px] text-white/90 leading-relaxed max-w-[550px] [text-shadow:0_1px_10px_rgba(0,0,0,0.35)]">
+            <p class="hero-anim-desc text-base sm:text-[19px] text-white leading-relaxed max-w-[550px] [text-shadow:0_1px_10px_rgba(0,0,0,0.35)]">
                 {{ $home['hero']['description'] }}
             </p>
 

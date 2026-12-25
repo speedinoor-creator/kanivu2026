@@ -38,10 +38,12 @@ class FoodSponsorship extends Model
         'cancelled' => 'Cancelled',
     ];
 
+    public const MAX_BOOKINGS = 366;
+
     public const BOOKING_TYPES = [
         'single' => 'Single Day',
-        'range' => 'Date Range / Full Month',
-        'weekly_pattern' => 'Every Weekday (e.g. Every Sunday)',
+        'range' => 'Every day in a date range',
+        'weekly_pattern' => 'Weekly on selected days',
     ];
 
     public const WEEKDAYS = [
@@ -106,9 +108,9 @@ class FoodSponsorship extends Model
     public function scopeForMonth(Builder $query, int $year, int $month): Builder
     {
         $start = Carbon::createFromDate($year, $month, 1)->startOfMonth();
-        $end = $start->copy()->endOfMonth();
 
-        return $query->whereBetween('sponsorship_date', [$start->toDateString(), $end->toDateString()]);
+        return $query->where('sponsorship_date', '>=', $start->toDateString())
+            ->where('sponsorship_date', '<', $start->copy()->addMonth()->toDateString());
     }
 
     public function scopeDueForReminder(Builder $query, ?Carbon $asOf = null): Builder
@@ -161,4 +163,3 @@ class FoodSponsorship extends Model
         };
     }
 }
-
