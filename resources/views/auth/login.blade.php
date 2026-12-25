@@ -29,7 +29,7 @@
             <div>
                 <label for="username" class="block text-xs font-bold uppercase tracking-wide text-slate-600 mb-1.5">Username</label>
                 <input id="username" name="username" type="text" value="{{ old('username') }}" required autofocus autocomplete="username"
-                       placeholder="e.g. admin, staff, caretaker, accountant"
+                       placeholder="Enter your username"
                        class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:border-kanivu-600 focus:ring-2 focus:ring-kanivu-200 outline-none">
             </div>
 
@@ -52,14 +52,6 @@
                 </span>
             </button>
         </form>
-
-        <div class="mt-6 pt-5 border-t border-slate-100 text-xs text-slate-500 space-y-1">
-            <p class="font-bold text-slate-600">Seeded Role Accounts (Local / Demo):</p>
-            <p><span class="font-semibold">Admin:</span> <code>admin</code> / <code>Kanivu@2026</code></p>
-            <p><span class="font-semibold">Staff (CMS &amp; Food):</span> <code>staff</code> / <code>Staff@2026</code></p>
-            <p><span class="font-semibold">Caretaker (Meds):</span> <code>caretaker</code> / <code>Care@2026</code></p>
-            <p><span class="font-semibold">Accountant:</span> <code>accountant</code> / <code>Audit@2026</code></p>
-        </div>
     </div>
 </div>
 @endsection
