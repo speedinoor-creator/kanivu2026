@@ -83,8 +83,8 @@
                         </td>
                         <td class="border border-slate-300 px-2.5 py-1.5 whitespace-nowrap">
                             <div>{{ $sp->reminderScheduleLabel() }}</div>
-                            @if ($sp->next_reminder_date)
-                                <div class="text-[10px] text-slate-500">Next: {{ $sp->next_reminder_date->format('d-m-Y') }}</div>
+                            @if ($sp->nextReminder)
+                                <div class="text-[10px] text-slate-500">Next: {{ $sp->nextReminder->due_date->format('d-m-Y') }}</div>
                             @endif
                         </td>
                         <td class="border border-slate-300 px-2.5 py-1.5">{{ $sp->remarks ?: '—' }}</td>
@@ -119,10 +119,10 @@
                 @forelse ($pendingReminders as $rem)
                     <tr>
                         <td class="border border-slate-300 px-2.5 py-1.5 whitespace-nowrap">{{ $rem->due_date->format('d-m-Y') }}</td>
-                        <td class="border border-slate-300 px-2.5 py-1.5">{{ $rem->foodSponsorship?->reminderScheduleLabel() ?? $rem->frequency }}</td>
+                        <td class="border border-slate-300 px-2.5 py-1.5">{{ $rem->scheduleLabel() }}</td>
                         <td class="border border-slate-300 px-2.5 py-1.5 font-semibold">{{ $rem->foodSponsorship?->donor_name }}</td>
                         <td class="border border-slate-300 px-2.5 py-1.5 whitespace-nowrap">{{ $rem->foodSponsorship?->donor_phone }}</td>
-                        <td class="border border-slate-300 px-2.5 py-1.5">{{ $rem->foodSponsorship?->mealTypeLabel() }}</td>
+                        <td class="border border-slate-300 px-2.5 py-1.5">{{ $rem->mealSlotLabel() }}</td>
                         <td class="border border-slate-300 px-2.5 py-1.5">{{ $rem->notes ?: '—' }}</td>
                     </tr>
                 @empty

@@ -106,8 +106,8 @@
                                     <td class="px-4 py-3 font-bold text-slate-900">{{ $sp->formatted_amount }}</td>
                                     <td class="px-4 py-3 text-xs">
                                         <span class="px-2 py-0.5 rounded-full bg-slate-100 font-semibold">{{ $sp->reminderScheduleLabel() }}</span>
-                                        @if ($sp->next_reminder_date)
-                                            <div class="text-slate-500 mt-0.5">Next: {{ $sp->next_reminder_date->format('d M Y') }}</div>
+                                        @if ($sp->nextReminder)
+                                            <div class="text-slate-500 mt-0.5">Next: {{ $sp->nextReminder->due_date->format('d M Y') }}</div>
                                         @endif
                                     </td>
                                     @can('manage-food')
@@ -280,19 +280,13 @@
         </div>
 
         <div class="xl:col-span-4 space-y-6">
-            <!-- Due Donor Reminders Inbox -->
+            <!-- Donor Reminder Schedule -->
             <div id="donor-reminders" class="scroll-mt-20 bg-white rounded-2xl border border-kanivu-200 p-5 space-y-4">
                 <div class="flex items-center justify-between gap-2">
                     <div>
-                        <h2 class="font-extrabold text-kanivu-900">Due Donor Reminders</h2>
-                        <p class="text-xs text-slate-500">Pending follow-ups for scheduled donations</p>
+                        <h2 class="font-extrabold text-kanivu-900">Pending Donor Reminders</h2>
+                        <p class="text-xs text-slate-500">Generated follow-ups for scheduled donations</p>
                     </div>
-                    @can('manage-food')
-                        <form method="POST" action="{{ route('food.reminders.generate') }}">
-                            @csrf
-                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-kanivu-700 text-white text-xs font-bold">Check Now</button>
-                        </form>
-                    @endcan
                 </div>
 
                 <div class="space-y-2.5">
@@ -301,9 +295,9 @@
                             <div class="flex justify-between items-start gap-2">
                                 <div>
                                     <p class="text-sm font-bold text-slate-900">{{ $rem->foodSponsorship?->donor_name }}</p>
-                                    <p class="text-xs text-slate-600">{{ $rem->foodSponsorship?->donor_phone }} • {{ $rem->foodSponsorship?->mealTypeLabel() }}</p>
+                                    <p class="text-xs text-slate-600">{{ $rem->foodSponsorship?->donor_phone }} • {{ $rem->mealSlotLabel() }}</p>
                                 </div>
-                                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">{{ $rem->foodSponsorship?->reminderScheduleLabel() ?? $rem->frequency }}</span>
+                                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">{{ $rem->scheduleLabel() }}</span>
                             </div>
                             <p class="text-xs text-slate-500">Due Date: <span class="font-semibold text-slate-700">{{ $rem->due_date->format('d M Y') }}</span></p>
                             @can('manage-food')

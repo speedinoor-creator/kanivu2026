@@ -88,7 +88,7 @@ class KanivuTrustApplicationTest extends TestCase
         $this->actingAs($accountant)->get('/admin/accounting')->assertOk();
     }
 
-    public function test_food_sponsorship_creation_and_reminder_generation_command(): void
+    public function test_food_sponsorship_creation_bulk_generates_reminders(): void
     {
         $staff = User::where('username', 'staff')->firstOrFail();
 
@@ -100,23 +100,21 @@ class KanivuTrustApplicationTest extends TestCase
             'occasion' => 'birthday',
             'amount_rupees' => '3000.50',
             'reminder_frequency' => 'weekly',
-            'recurrence_weekday' => today()->dayOfWeek,
-        ])->assertRedirect();
+            'reminder_start_date' => today()->subWeek()->toDateString(),
+            'reminder_end_date' => today()->toDateString(),
+            'recurrence_weekdays' => [today()->dayOfWeek],
+        ])->assertSessionHasNoErrors()->assertRedirect();
 
         $sponsorship = FoodSponsorship::where('donor_name', 'Anand Krishnan')->firstOrFail();
         $this->assertSame(300050, $sponsorship->amount_paise);
 
-        $this->artisan('reminders:generate')
-            ->assertExitCode(0);
-
-        $reminder = DonorReminder::where('food_sponsorship_id', $sponsorship->id)->firstOrFail();
-        $this->assertSame('pending', $reminder->status);
-
-        // Next reminder date should advance by 1 week
-        $sponsorship->refresh();
-        $this->assertSame(today()->addWeek()->toDateString(), $sponsorship->next_reminder_date->toDateString());
+        $reminders = DonorReminder::where('food_sponsorship_id', $sponsorship->id)->ordered()->get();
+        $this->assertCount(2, $reminders);
+        $this->assertSame(today()->subWeek()->toDateString(), $reminders->first()->due_date->toDateString());
+        $this->assertSame('pending', $reminders->first()->status);
 
         // Staff marks reminder sent
+        $reminder = $reminders->first();
         $this->actingAs($staff)->patch("/food/reminders/{$reminder->id}", [
             'status' => 'sent',
         ])->assertRedirect();
@@ -156,12 +154,14 @@ class KanivuTrustApplicationTest extends TestCase
             'occasion' => 'other',
             'amount_rupees' => '3000.00',
             'reminder_frequency' => 'monthly',
+            'reminder_start_date' => '2026-12-01',
+            'reminder_end_date' => '2027-01-01',
             'recurrence_day' => 1,
-        ])->assertRedirect();
+        ])->assertSessionHasNoErrors()->assertRedirect();
 
         $rangeRows = FoodSponsorship::where('donor_name', 'Range Donor Family')->get();
         $this->assertCount(5, $rangeRows);
-        $this->assertSame(1, $rangeRows->where('reminder_frequency', 'monthly')->count());
+        $this->assertSame(2, DonorReminder::where('food_sponsorship_id', $rangeRows->first()->id)->count());
         $this->assertNotNull($rangeRows->first()->batch_group_id);
 
         // 2. Every Sunday in Dec 2026 (Dec 6, 13, 20, 27 => 4 Sundays)
@@ -176,9 +176,11 @@ class KanivuTrustApplicationTest extends TestCase
             'occasion' => 'other',
             'amount_rupees' => '1500.00',
             'reminder_frequency' => 'yearly',
+            'reminder_start_date' => '2026-12-25',
+            'reminder_end_date' => '2027-12-25',
             'recurrence_month' => 12,
             'recurrence_day' => 25,
-        ])->assertRedirect();
+        ])->assertSessionHasNoErrors()->assertRedirect();
 
         $sundayRows = FoodSponsorship::where('donor_name', 'Sunday Annadanam Donor')->get();
         $this->assertCount(4, $sundayRows);

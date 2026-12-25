@@ -62,7 +62,9 @@
             </div>
             @include('food.reminder-options', [
                 'frequencyDefault' => 'none',
-                'recurrenceWeekdayDefault' => '',
+                'reminderStartDateDefault' => '',
+                'reminderEndDateDefault' => '',
+                'recurrenceWeekdaysDefault' => [],
                 'recurrenceDayDefault' => '',
                 'recurrenceMonthDefault' => '',
                 'wrapperClass' => 'grid gap-4 sm:grid-cols-2',

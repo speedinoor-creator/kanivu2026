@@ -12,7 +12,8 @@ Vite 8 + Tailwind CSS 4; Alpine.js 3 for Blade interactions.
 ## Key Modules & Routes
 - Public Site: `/` + `/about`, `/services`, `/gallery`, `/contact` — `app/Http/Controllers/PublicSiteController.php`
 - Food Sponsorship: `/admin/food`, `/qr/food`, `/food/*` — `app/Http/Controllers/FoodSponsorshipController.php`
-- Food reminders include Tea & Snacks and persist recurring weekday, day, and month rules for weekly, monthly, and yearly schedules.
+- Food reminders include Tea & Snacks; weekly/monthly/yearly date-bounded schedules generate occurrence rows exclusively in `donor_reminders`.
+- Each reminder row stores its due date, date range, meal slot, frequency, and recurrence selections; rows are bulk-inserted in chunks on save/update.
 - Medicine/Resident Care: `/admin/meds`, `/qr/meds`, `/meds/*` — `app/Http/Controllers/MedicineController.php`
 - Accounting: `/admin/accounting` — `app/Http/Controllers/AccountingController.php`
 - CMS: `/admin/cms` — `app/Http/Controllers/Admin/CmsController.php`

@@ -57,7 +57,6 @@ Route::middleware(['auth', 'role'])->group(function (): void {
         Route::delete('/food/sponsorships/{sponsorship}', [FoodSponsorshipController::class, 'destroy'])->name('food.sponsorships.destroy');
         Route::delete('/food/batches/{batchGroupId}', [FoodSponsorshipController::class, 'destroyBatch'])->name('food.batches.destroy');
         Route::patch('/food/reminders/{reminder}', [FoodSponsorshipController::class, 'updateReminderStatus'])->name('food.reminders.update');
-        Route::post('/food/reminders/generate', [FoodSponsorshipController::class, 'generateRemindersNow'])->name('food.reminders.generate');
         Route::post('/food/standby', [FoodSponsorshipController::class, 'storeStandby'])->name('food.standby.store');
         Route::get('/admin/food/standby/{standbyDonor}/edit', [FoodSponsorshipController::class, 'editStandby'])->name('food.standby.edit');
         Route::patch('/food/standby/{standbyDonor}', [FoodSponsorshipController::class, 'updateStandby'])->name('food.standby.update');

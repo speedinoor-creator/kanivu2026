@@ -43,7 +43,7 @@
                     </div>
                     <div class="text-right shrink-0">
                         <div class="text-sm font-extrabold text-slate-900">{{ $item->formatted_amount }}</div>
-                        @if ($item->reminder_frequency !== 'none')
+                        @if ($item->nextReminder)
                             <span class="text-[10px] font-bold text-kanivu-700">{{ $item->reminderScheduleLabel() }} reminder</span>
                         @endif
                     </div>
@@ -100,7 +100,9 @@
 
             @include('food.reminder-options', [
                 'frequencyDefault' => 'yearly',
-                'recurrenceWeekdayDefault' => '',
+                'reminderStartDateDefault' => '',
+                'reminderEndDateDefault' => '',
+                'recurrenceWeekdaysDefault' => [],
                 'recurrenceDayDefault' => '',
                 'recurrenceMonthDefault' => '',
                 'wrapperClass' => 'grid grid-cols-1 gap-3 sm:grid-cols-2',
@@ -150,7 +152,7 @@
                 <div class="rounded-xl bg-kanivu-50 border border-kanivu-100 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                     <div class="text-xs">
                         <p class="font-bold text-slate-900">{{ $rem->foodSponsorship?->donor_name }} • {{ $rem->foodSponsorship?->donor_phone }}</p>
-                        <p class="text-slate-600">Due: {{ $rem->due_date->format('d M Y') }} ({{ $rem->foodSponsorship?->reminderScheduleLabel() ?? ucfirst($rem->frequency) }})</p>
+                        <p class="text-slate-600">Due: {{ $rem->due_date->format('d M Y') }} ({{ $rem->scheduleLabel() }} · {{ $rem->mealSlotLabel() }})</p>
                     </div>
                     @can('manage-qr-food')
                         <div class="flex gap-2">

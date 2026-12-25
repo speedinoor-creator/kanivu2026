@@ -109,7 +109,7 @@
                                         <dt class="text-slate-500">Status</dt>
                                         <dd>{{ ucfirst($entry->status) }}</dd>
                                         <dt class="text-slate-500">Reminder</dt>
-                                        <dd>{{ $entry->reminderScheduleLabel() }} @if ($entry->next_reminder_date) &middot; Next {{ $entry->next_reminder_date->format('j M Y') }} @endif</dd>
+                                        <dd>{{ $entry->reminderScheduleLabel() }} @if ($entry->nextReminder) &middot; Next {{ $entry->nextReminder->due_date->format('j M Y') }} @endif</dd>
                                         @if ($entry->remarks)
                                             <dt class="text-slate-500">Remarks</dt>
                                             <dd class="whitespace-pre-line">{{ $entry->remarks }}</dd>

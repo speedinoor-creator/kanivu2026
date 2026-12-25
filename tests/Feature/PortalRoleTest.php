@@ -102,7 +102,6 @@ class PortalRoleTest extends TestCase
         $this->get('/admin/food')->assertOk()->assertSee('Read only')->assertDontSee('Save Sponsorship');
         $this->get('/admin/cms')->assertForbidden();
         $this->get('/qr/food')->assertForbidden();
-        $this->post('/food/reminders/generate')->assertForbidden();
 
         $this->actingAs($admin)->get(route('admin.roles.edit', $role))->assertOk()->assertSee('Meal observers');
         $this->patch(route('admin.roles.update', $role), [
@@ -114,11 +113,10 @@ class PortalRoleTest extends TestCase
             $this->actingAs($user->fresh())->get('/dashboard')->assertOk()
                 ->assertSee('Meal coordinators')->assertSee('Book a meal')->assertDontSee('Record voucher');
             $this->get('/admin/food')->assertOk()->assertSee('Save Sponsorship');
-            $this->post('/food/reminders/generate')->assertRedirect()->assertSessionHasNoErrors();
         }
     }
 
-    public function test_food_readers_cannot_change_records_or_trigger_the_daily_reminder_check(): void
+    public function test_food_readers_cannot_change_records_or_generated_reminders(): void
     {
         $this->freezeTime();
         $this->actingAs($this->member('staff'))->post('/food/sponsorships', [
@@ -128,7 +126,9 @@ class PortalRoleTest extends TestCase
             'donor_phone' => '5555555555',
             'occasion' => 'birthday',
             'reminder_frequency' => 'weekly',
-            'recurrence_weekday' => today()->dayOfWeek,
+            'reminder_start_date' => today()->subWeek()->toDateString(),
+            'reminder_end_date' => today()->toDateString(),
+            'recurrence_weekdays' => [today()->dayOfWeek],
         ])->assertSessionHasNoErrors()->assertRedirect();
         $sponsorship = FoodSponsorship::firstOrFail();
         $role = PortalRole::factory()->create(['permissions' => ['food' => 'read', 'qr-food' => 'read']]);
@@ -142,10 +142,8 @@ class PortalRoleTest extends TestCase
         $this->post('/qr/food/sponsorships')->assertForbidden();
         $this->delete(route('food.sponsorships.destroy', $sponsorship))->assertForbidden();
         $this->assertModelExists($sponsorship);
-        $this->assertDatabaseCount('donor_reminders', 0);
-        $this->assertSame(today()->toDateString(), $sponsorship->fresh()->next_reminder_date->toDateString());
+        $this->assertDatabaseCount('donor_reminders', 2);
 
-        $this->artisan('reminders:generate')->assertExitCode(0);
         $reminder = DonorReminder::firstOrFail();
         $this->patch(route('food.reminders.update', $reminder), ['status' => 'sent'])->assertForbidden();
         $this->patch(route('qr.food.reminders.update', $reminder), ['status' => 'sent'])->assertForbidden();
@@ -211,7 +209,6 @@ class PortalRoleTest extends TestCase
         ])->assertSessionHasNoErrors()->assertRedirect();
 
         $this->actingAs($member->fresh())->get('/admin/food')->assertOk()->assertSee('Read only');
-        $this->post('/food/reminders/generate')->assertForbidden();
         $this->get('/admin/cms')->assertOk();
     }
 
