@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 class ReminderService
 {
     /**
-     * Generate donor reminders for all active sponsorships whose next_reminder_date <= $asOf.
+     * Generate donor reminders for all active sponsorships due on or before $asOf.
      */
     public function generateDueReminders(?Carbon $asOf = null): int
     {
@@ -26,6 +26,13 @@ class ReminderService
                 $dueDate = $sponsorship->next_reminder_date?->copy()->startOfDay();
 
                 while ($dueDate && $dueDate->lte($cutoff) && $iterations < 52) {
+                    if (! $sponsorship->matchesReminderDate($dueDate)) {
+                        $dueDate = $sponsorship->nextReminderDateAfter($dueDate);
+                        $iterations++;
+
+                        continue;
+                    }
+
                     $alreadyExists = DonorReminder::query()
                         ->where('food_sponsorship_id', $sponsorship->id)
                         ->whereDate('due_date', $dueDate->toDateString())
@@ -47,11 +54,7 @@ class ReminderService
                         $createdCount++;
                     }
 
-                    $dueDate = FoodSponsorship::calculateNextDate(
-                        $dueDate,
-                        $sponsorship->reminder_frequency,
-                        $sponsorship->reminder_day_of_month,
-                    );
+                    $dueDate = $sponsorship->nextReminderDateAfter($dueDate);
                     $iterations++;
                 }
 

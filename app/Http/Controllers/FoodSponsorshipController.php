@@ -76,6 +76,8 @@ class FoodSponsorshipController extends Controller
             'frequencies' => FoodSponsorship::REMINDER_FREQUENCIES,
             'bookingTypes' => FoodSponsorship::BOOKING_TYPES,
             'weekdays' => FoodSponsorship::WEEKDAYS,
+            'reminderWeekdays' => FoodSponsorship::REMINDER_WEEKDAYS,
+            'reminderMonths' => FoodSponsorship::REMINDER_MONTHS,
             'preferredMeals' => StandbyDonor::PREFERRED_MEALS,
         ]);
     }
@@ -159,6 +161,8 @@ class FoodSponsorshipController extends Controller
             'frequencies' => FoodSponsorship::REMINDER_FREQUENCIES,
             'bookingTypes' => FoodSponsorship::BOOKING_TYPES,
             'weekdays' => FoodSponsorship::WEEKDAYS,
+            'reminderWeekdays' => FoodSponsorship::REMINDER_WEEKDAYS,
+            'reminderMonths' => FoodSponsorship::REMINDER_MONTHS,
             'preferredMeals' => StandbyDonor::PREFERRED_MEALS,
         ]);
     }
@@ -212,18 +216,19 @@ class FoodSponsorshipController extends Controller
         $batchGroupId = count($dates) > 1 ? (string) Str::uuid() : null;
         $amountPaise = Money::toPaise($validated['amount_rupees'] ?? '0');
         $frequency = $validated['reminder_frequency'];
-        $reminderDayOfMonth = $frequency === 'monthly' ? (int) $validated['reminder_day_of_month'] : null;
-        $reminderWeekday = $frequency === 'weekly' ? $validated['reminder_weekday'] : null;
+        $recurrenceWeekday = $frequency === 'weekly' ? (int) $validated['recurrence_weekday'] : null;
+        $recurrenceDay = in_array($frequency, ['monthly', 'yearly'], true) ? (int) $validated['recurrence_day'] : null;
+        $recurrenceMonth = $frequency === 'yearly' ? (int) $validated['recurrence_month'] : null;
 
-        $anchorReminderDate = $this->nextReminderDate(
+        $anchorReminderDate = FoodSponsorship::nextOccurrence(
             $dates[0],
             $frequency,
-            $validated['next_reminder_date'] ?? null,
-            $reminderDayOfMonth,
-            $reminderWeekday,
+            $recurrenceWeekday,
+            $recurrenceDay,
+            $recurrenceMonth,
         );
 
-        DB::transaction(function () use ($dates, $validated, $bookingType, $batchGroupId, $amountPaise, $frequency, $anchorReminderDate, $reminderDayOfMonth, $request): void {
+        DB::transaction(function () use ($dates, $validated, $bookingType, $batchGroupId, $amountPaise, $frequency, $anchorReminderDate, $recurrenceWeekday, $recurrenceDay, $recurrenceMonth, $request): void {
             foreach ($dates as $idx => $date) {
                 // Attach reminder only to the first/anchor record so a 30-day block doesn't generate 30 duplicate reminders
                 $isAnchor = $idx === 0;
@@ -240,7 +245,10 @@ class FoodSponsorshipController extends Controller
                     'remarks' => $validated['remarks'] ?? null,
                     'reminder_frequency' => $isAnchor ? $frequency : 'none',
                     'next_reminder_date' => $isAnchor ? $anchorReminderDate : null,
-                    'reminder_day_of_month' => $isAnchor ? $reminderDayOfMonth : null,
+                    'reminder_day_of_month' => $isAnchor && $frequency === 'monthly' ? $recurrenceDay : null,
+                    'recurrence_weekday' => $isAnchor ? $recurrenceWeekday : null,
+                    'recurrence_day' => $isAnchor ? $recurrenceDay : null,
+                    'recurrence_month' => $isAnchor ? $recurrenceMonth : null,
                     'status' => 'confirmed',
                     'booking_type' => $bookingType,
                     'batch_group_id' => $batchGroupId,
@@ -274,14 +282,20 @@ class FoodSponsorshipController extends Controller
             'mealTypes' => FoodSponsorship::MEAL_TYPES,
             'occasions' => FoodSponsorship::OCCASIONS,
             'frequencies' => FoodSponsorship::REMINDER_FREQUENCIES,
-            'weekdays' => FoodSponsorship::WEEKDAYS,
+            'reminderWeekdays' => FoodSponsorship::REMINDER_WEEKDAYS,
+            'reminderMonths' => FoodSponsorship::REMINDER_MONTHS,
             'month' => $sponsorship->sponsorship_date->format('Y-m'),
-            'reminderDayOfMonth' => $sponsorship->reminder_day_of_month
-                ?? ($sponsorship->reminder_frequency === 'monthly' ? $sponsorship->next_reminder_date?->day : '')
+            'recurrenceWeekday' => $sponsorship->recurrence_weekday
+                ?? ($sponsorship->reminder_frequency === 'weekly' ? $sponsorship->next_reminder_date?->dayOfWeek : null)
                 ?? '',
-            'reminderWeekday' => $sponsorship->reminder_frequency === 'weekly' && $sponsorship->next_reminder_date
-                ? array_keys(FoodSponsorship::WEEKDAYS)[$sponsorship->next_reminder_date->dayOfWeek]
-                : '',
+            'recurrenceDay' => $sponsorship->recurrence_day
+                ?? ($sponsorship->reminder_frequency === 'monthly'
+                    ? $sponsorship->reminder_day_of_month ?? $sponsorship->next_reminder_date?->day
+                    : ($sponsorship->reminder_frequency === 'yearly' ? $sponsorship->next_reminder_date?->day : null))
+                ?? '',
+            'recurrenceMonth' => $sponsorship->recurrence_month
+                ?? ($sponsorship->reminder_frequency === 'yearly' ? $sponsorship->next_reminder_date?->month : null)
+                ?? '',
         ]);
     }
 
@@ -291,21 +305,24 @@ class FoodSponsorshipController extends Controller
         $date = Carbon::parse($validated['sponsorship_date']);
         $validated['amount_paise'] = Money::toPaise($validated['amount_rupees'] ?? '0');
         unset($validated['amount_rupees']);
-        $reminderDayOfMonth = $validated['reminder_frequency'] === 'monthly'
-            ? (int) $validated['reminder_day_of_month']
-            : null;
-        $usesReminderSubOption = in_array($validated['reminder_frequency'], ['monthly', 'weekly'], true);
-        $reminderStartDate = $usesReminderSubOption && $date->lt(today()) ? today() : $date;
-        $validated['next_reminder_date'] = $this->nextReminderDate(
+        $frequency = $validated['reminder_frequency'];
+        $recurrenceWeekday = $frequency === 'weekly' ? (int) $validated['recurrence_weekday'] : null;
+        $recurrenceDay = in_array($frequency, ['monthly', 'yearly'], true) ? (int) $validated['recurrence_day'] : null;
+        $recurrenceMonth = $frequency === 'yearly' ? (int) $validated['recurrence_month'] : null;
+        $usesRecurringRule = in_array($frequency, ['weekly', 'monthly', 'yearly'], true);
+        $reminderStartDate = $usesRecurringRule && $date->lt(today()) ? today() : $date;
+        $validated['next_reminder_date'] = FoodSponsorship::nextOccurrence(
             $reminderStartDate,
-            $validated['reminder_frequency'],
-            $validated['next_reminder_date'] ?? null,
-            $reminderDayOfMonth,
-            $validated['reminder_weekday'] ?? null,
-            $usesReminderSubOption && $date->lte(today()),
+            $frequency,
+            $recurrenceWeekday,
+            $recurrenceDay,
+            $recurrenceMonth,
+            $usesRecurringRule && $date->lte(today()),
         );
-        $validated['reminder_day_of_month'] = $reminderDayOfMonth;
-        unset($validated['reminder_weekday']);
+        $validated['reminder_day_of_month'] = $frequency === 'monthly' ? $recurrenceDay : null;
+        $validated['recurrence_weekday'] = $recurrenceWeekday;
+        $validated['recurrence_day'] = $recurrenceDay;
+        $validated['recurrence_month'] = $recurrenceMonth;
 
         $sponsorship->update($validated);
 
@@ -654,8 +671,6 @@ class FoodSponsorshipController extends Controller
     /** @return array<string, list<string>> */
     private function sponsorshipRules(): array
     {
-        $weekdayKeys = implode(',', array_keys(FoodSponsorship::WEEKDAYS));
-
         return [
             ...$this->donorRules(),
             'sponsorship_date' => ['required', 'date_format:Y-m-d'],
@@ -665,56 +680,10 @@ class FoodSponsorshipController extends Controller
             'amount_rupees' => ['nullable', 'regex:/^\d{1,16}(?:\.\d{1,2})?$/'],
             'remarks' => ['nullable', 'string', 'max:1000'],
             'reminder_frequency' => ['required', 'in:'.implode(',', array_keys(FoodSponsorship::REMINDER_FREQUENCIES))],
-            'next_reminder_date' => ['exclude_unless:reminder_frequency,yearly', 'nullable', 'date_format:Y-m-d'],
-            'reminder_day_of_month' => ['exclude_unless:reminder_frequency,monthly', 'required', 'integer', 'between:1,31'],
-            'reminder_weekday' => ['exclude_unless:reminder_frequency,weekly', 'required', 'string', "in:{$weekdayKeys}"],
+            'recurrence_weekday' => ['exclude_unless:reminder_frequency,weekly', 'required', 'integer', 'between:0,6'],
+            'recurrence_day' => ['exclude_unless:reminder_frequency,monthly,yearly', 'required', 'integer', 'between:1,31'],
+            'recurrence_month' => ['exclude_unless:reminder_frequency,yearly', 'required', 'integer', 'between:1,12'],
         ];
-    }
-
-    private function nextReminderDate(
-        Carbon $date,
-        string $frequency,
-        ?string $nextDate,
-        ?int $dayOfMonth = null,
-        ?string $weekday = null,
-        bool $includeCurrentDate = false,
-    ): ?string
-    {
-        if ($frequency === 'none') {
-            return null;
-        }
-
-        if ($frequency === 'yearly') {
-            return $nextDate
-                ? Carbon::parse($nextDate)->toDateString()
-                : FoodSponsorship::calculateNextDate($date, $frequency)?->toDateString();
-        }
-
-        if ($frequency === 'monthly' && $dayOfMonth !== null) {
-            $reminderDate = $date->copy()->startOfMonth();
-            $reminderDate->day(min($dayOfMonth, $reminderDate->daysInMonth));
-            if ($reminderDate->lt($date) || ($reminderDate->isSameDay($date) && ! $includeCurrentDate)) {
-                $reminderDate = $date->copy()->startOfMonth()->addMonthNoOverflow();
-                $reminderDate->day(min($dayOfMonth, $reminderDate->daysInMonth));
-            }
-
-            return $reminderDate->toDateString();
-        }
-
-        if ($frequency === 'weekly' && $weekday !== null) {
-            $weekdayIndex = array_search($weekday, array_keys(FoodSponsorship::WEEKDAYS), true);
-            if ($weekdayIndex !== false) {
-                $daysAhead = ($weekdayIndex - $date->dayOfWeek + 7) % 7;
-
-                if ($daysAhead === 0 && ! $includeCurrentDate) {
-                    $daysAhead = 7;
-                }
-
-                return $date->copy()->addDays($daysAhead)->toDateString();
-            }
-        }
-
-        return FoodSponsorship::calculateNextDate($date, $frequency)?->toDateString();
     }
 
     /**

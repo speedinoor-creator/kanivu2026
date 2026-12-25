@@ -62,9 +62,9 @@
             </div>
             @include('food.reminder-options', [
                 'frequencyDefault' => 'none',
-                'nextReminderDateDefault' => '',
-                'reminderDayOfMonthDefault' => '',
-                'reminderWeekdayDefault' => '',
+                'recurrenceWeekdayDefault' => '',
+                'recurrenceDayDefault' => '',
+                'recurrenceMonthDefault' => '',
                 'wrapperClass' => 'grid gap-4 sm:grid-cols-2',
                 'inputClass' => 'mt-1 block w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm',
                 'heading' => false,

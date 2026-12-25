@@ -128,7 +128,7 @@ class PortalRoleTest extends TestCase
             'donor_phone' => '5555555555',
             'occasion' => 'birthday',
             'reminder_frequency' => 'weekly',
-            'next_reminder_date' => today()->toDateString(),
+            'recurrence_weekday' => today()->dayOfWeek,
         ])->assertSessionHasNoErrors()->assertRedirect();
         $sponsorship = FoodSponsorship::firstOrFail();
         $role = PortalRole::factory()->create(['permissions' => ['food' => 'read', 'qr-food' => 'read']]);

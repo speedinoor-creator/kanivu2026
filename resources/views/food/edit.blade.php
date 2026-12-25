@@ -85,9 +85,9 @@
         @unless ($standby)
             @include('food.reminder-options', [
                 'frequencyDefault' => $donor->reminder_frequency,
-                'nextReminderDateDefault' => $donor->next_reminder_date?->toDateString() ?? '',
-                'reminderDayOfMonthDefault' => $reminderDayOfMonth,
-                'reminderWeekdayDefault' => $reminderWeekday,
+                'recurrenceWeekdayDefault' => $recurrenceWeekday,
+                'recurrenceDayDefault' => $recurrenceDay,
+                'recurrenceMonthDefault' => $recurrenceMonth,
                 'wrapperClass' => 'grid gap-4 p-5 sm:grid-cols-2 sm:p-6',
                 'inputClass' => $inputClass,
                 'heading' => true,

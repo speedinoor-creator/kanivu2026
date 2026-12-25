@@ -95,7 +95,7 @@ class FoodCalendarTest extends TestCase
         $creator = $this->member();
         $this->actingAs($creator)->post(route('food.sponsorships.store'), [
             'booking_type' => 'range', 'end_date' => '2026-12-25', 'reminder_frequency' => 'monthly',
-            'reminder_day_of_month' => 24,
+            'recurrence_day' => 24,
         ] + $this->booking())->assertSessionHasNoErrors();
         $booking = FoodSponsorship::firstOrFail();
         $other = FoodSponsorship::whereDate('sponsorship_date', '2026-12-25')->firstOrFail();
@@ -109,7 +109,7 @@ class FoodCalendarTest extends TestCase
             'sponsorship_date' => '2027-01-31', 'meal_type' => 'dinner', 'donor_name' => 'Updated sponsor',
             'donor_phone' => '5555551234', 'donor_email' => '', 'amount_rupees' => '975.05',
             'occasion' => 'memorial', 'occasion_person_name' => 'Anil', 'remarks' => 'Evening',
-            'reminder_frequency' => 'monthly', 'reminder_day_of_month' => 31,
+            'reminder_frequency' => 'monthly', 'recurrence_day' => 31,
             'batch_group_id' => null, 'created_by' => $editor->id, 'status' => 'cancelled',
         ])->assertSessionHasNoErrors()->assertRedirect(route('food.index', ['month' => '2027-01']))
             ->assertSessionHas('updated_day', '2027-01-31');
@@ -138,20 +138,24 @@ class FoodCalendarTest extends TestCase
         ] + $this->booking();
 
         $this->post(route('food.sponsorships.store'), $request)
-            ->assertSessionHasErrors('reminder_weekday');
+            ->assertSessionHasErrors('recurrence_weekday');
         $this->assertDatabaseCount('food_sponsorships', 0);
 
-        $this->post(route('food.sponsorships.store'), $request + ['reminder_weekday' => 'mon'])
+        $this->post(route('food.sponsorships.store'), $request + ['recurrence_weekday' => 1])
             ->assertSessionHasNoErrors();
 
         $sponsorship = FoodSponsorship::firstOrFail();
         $this->assertSame('tea_snacks', $sponsorship->meal_type);
         $this->assertSame('2026-12-28', $sponsorship->next_reminder_date->toDateString());
         $this->assertSame('Weekly on Monday', $sponsorship->reminderScheduleLabel());
+        $this->assertTrue($sponsorship->matchesReminderDate(Carbon::parse('2026-12-28')));
+        $this->assertFalse($sponsorship->matchesReminderDate(Carbon::parse('2026-12-29')));
+        $this->assertTrue(FoodSponsorship::query()->whereKey($sponsorship->id)->scheduledOnDate(Carbon::parse('2026-12-28'))->exists());
+        $this->assertFalse(FoodSponsorship::query()->whereKey($sponsorship->id)->scheduledOnDate(Carbon::parse('2026-12-29'))->exists());
         $this->assertSame('Tea & Snacks', $sponsorship->mealTypeLabel());
 
         $this->get(route('food.sponsorships.edit', $sponsorship))->assertOk()
-            ->assertSee('value="mon" selected', false)
+            ->assertSee('value="1" selected', false)
             ->assertSee('Tea & Snacks');
     }
 
@@ -162,18 +166,50 @@ class FoodCalendarTest extends TestCase
         $this->post(route('food.sponsorships.store'), [
             'sponsorship_date' => '2027-01-31',
             'reminder_frequency' => 'monthly',
-            'reminder_day_of_month' => 31,
+            'recurrence_day' => 31,
         ] + $this->booking())->assertSessionHasNoErrors();
 
         $sponsorship = FoodSponsorship::firstOrFail();
-        $this->assertSame(31, $sponsorship->reminder_day_of_month);
+        $this->assertSame(31, $sponsorship->recurrence_day);
         $this->assertSame('2027-02-28', $sponsorship->next_reminder_date->toDateString());
+        $this->assertTrue($sponsorship->matchesReminderDate(Carbon::parse('2027-02-28')));
+        $this->assertFalse($sponsorship->matchesReminderDate(Carbon::parse('2027-02-27')));
+        $this->assertTrue(FoodSponsorship::query()->whereKey($sponsorship->id)->scheduledOnDate(Carbon::parse('2027-02-28'))->exists());
+        $this->assertFalse(FoodSponsorship::query()->whereKey($sponsorship->id)->scheduledOnDate(Carbon::parse('2027-02-27'))->exists());
         $this->get(route('food.sponsorships.edit', $sponsorship))->assertOk()
             ->assertSee('value="31" selected', false);
 
         $this->travelTo(Carbon::parse('2027-02-28 12:00'));
         $this->assertSame(1, app(ReminderService::class)->generateDueReminders());
         $this->assertSame('2027-03-31', $sponsorship->refresh()->next_reminder_date->toDateString());
+    }
+
+    public function test_yearly_reminders_recur_from_saved_month_and_day_without_a_form_year(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-01'));
+        $this->actingAs($this->member())->post(route('food.sponsorships.store'), [
+            'sponsorship_date' => '2026-12-24',
+            'reminder_frequency' => 'yearly',
+            'recurrence_month' => 12,
+            'recurrence_day' => 25,
+        ] + $this->booking())->assertSessionHasNoErrors();
+
+        $sponsorship = FoodSponsorship::firstOrFail();
+        $this->assertSame(12, $sponsorship->recurrence_month);
+        $this->assertSame(25, $sponsorship->recurrence_day);
+        $this->assertSame('2026-12-25', $sponsorship->next_reminder_date->toDateString());
+        $this->assertTrue($sponsorship->matchesReminderDate(Carbon::parse('2028-12-25')));
+        $this->assertFalse($sponsorship->matchesReminderDate(Carbon::parse('2028-12-24')));
+        $this->assertTrue(FoodSponsorship::query()->whereKey($sponsorship->id)->scheduledOnDate(Carbon::parse('2028-12-25'))->exists());
+        $this->assertFalse(FoodSponsorship::query()->whereKey($sponsorship->id)->scheduledOnDate(Carbon::parse('2028-12-24'))->exists());
+        $this->get(route('food.sponsorships.edit', $sponsorship))->assertOk()
+            ->assertSee('value="12" selected', false)
+            ->assertSee('value="25" selected', false)
+            ->assertDontSee('name="next_reminder_date"', false);
+
+        $this->travelTo(Carbon::parse('2026-12-25'));
+        $this->assertSame(1, app(ReminderService::class)->generateDueReminders());
+        $this->assertSame('2027-12-25', $sponsorship->refresh()->next_reminder_date->toDateString());
     }
 
     public function test_standby_edits_preserve_existing_assignments_and_paused_status(): void
@@ -231,7 +267,7 @@ class FoodCalendarTest extends TestCase
         $this->actingAs($this->member())->post(route('food.sponsorships.store'), [
             'booking_type' => 'weekly_pattern', 'repeat_weekdays' => ['mon', 'thu'],
             'sponsorship_date' => '2026-12-28', 'end_date' => '2027-01-07',
-            'reminder_frequency' => 'yearly',
+            'reminder_frequency' => 'yearly', 'recurrence_month' => 1, 'recurrence_day' => 1,
         ] + $this->booking())->assertSessionHasNoErrors()->assertRedirect(route('food.index', ['month' => '2026-12']));
 
         $rows = FoodSponsorship::orderBy('sponsorship_date')->get();
@@ -253,7 +289,8 @@ class FoodCalendarTest extends TestCase
         $this->actingAs($this->member())->get('/qr/food')->assertOk()->assertSee('Full year')->assertSee('repeat_weekdays[]');
         $this->post(route('qr.food.sponsorships.store'), [
             'booking_type' => 'weekly_pattern', 'repeat_weekdays' => ['sun'],
-            'sponsorship_date' => '2027-01-01', 'end_date' => '2027-12-31', 'reminder_frequency' => 'yearly',
+            'sponsorship_date' => '2027-01-01', 'end_date' => '2027-12-31',
+            'reminder_frequency' => 'yearly', 'recurrence_month' => 1, 'recurrence_day' => 1,
         ] + $this->booking())->assertSessionHasNoErrors()->assertRedirect(route('qr.food', ['date' => '2027-01-03']));
 
         $dates = FoodSponsorship::orderBy('sponsorship_date')->get();

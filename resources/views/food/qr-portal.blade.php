@@ -100,9 +100,9 @@
 
             @include('food.reminder-options', [
                 'frequencyDefault' => 'yearly',
-                'nextReminderDateDefault' => '',
-                'reminderDayOfMonthDefault' => '',
-                'reminderWeekdayDefault' => '',
+                'recurrenceWeekdayDefault' => '',
+                'recurrenceDayDefault' => '',
+                'recurrenceMonthDefault' => '',
                 'wrapperClass' => 'grid grid-cols-1 gap-3 sm:grid-cols-2',
                 'inputClass' => 'mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm',
                 'heading' => false,

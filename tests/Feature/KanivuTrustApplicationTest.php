@@ -100,7 +100,7 @@ class KanivuTrustApplicationTest extends TestCase
             'occasion' => 'birthday',
             'amount_rupees' => '3000.50',
             'reminder_frequency' => 'weekly',
-            'next_reminder_date' => today()->toDateString(),
+            'recurrence_weekday' => today()->dayOfWeek,
         ])->assertRedirect();
 
         $sponsorship = FoodSponsorship::where('donor_name', 'Anand Krishnan')->firstOrFail();
@@ -156,7 +156,7 @@ class KanivuTrustApplicationTest extends TestCase
             'occasion' => 'other',
             'amount_rupees' => '3000.00',
             'reminder_frequency' => 'monthly',
-            'reminder_day_of_month' => 1,
+            'recurrence_day' => 1,
         ])->assertRedirect();
 
         $rangeRows = FoodSponsorship::where('donor_name', 'Range Donor Family')->get();
@@ -176,6 +176,8 @@ class KanivuTrustApplicationTest extends TestCase
             'occasion' => 'other',
             'amount_rupees' => '1500.00',
             'reminder_frequency' => 'yearly',
+            'recurrence_month' => 12,
+            'recurrence_day' => 25,
         ])->assertRedirect();
 
         $sundayRows = FoodSponsorship::where('donor_name', 'Sunday Annadanam Donor')->get();
