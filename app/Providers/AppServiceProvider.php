@@ -7,6 +7,7 @@ use App\Models\PortalRole;
 use App\Models\User;
 use App\Support\HomeContent;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\View\View;
 
@@ -19,6 +20,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Vite::useBuildDirectory('kanivu-build');
+
         view()->composer('layouts.public', function (View $view): void {
             if (! isset($view->getData()['home'])) {
                 $view->with('home', HomeContent::values(Page::where('slug', 'home')->first()));

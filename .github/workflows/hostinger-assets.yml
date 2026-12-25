@@ -1,0 +1,56 @@
+name: Build assets for Hostinger
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'public/kanivu-build/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hostinger-assets
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install Laravel pagination templates for Tailwind
+        run: composer install --no-dev --prefer-dist --no-interaction --no-progress --no-plugins --no-scripts
+
+      - name: Compile production assets
+        run: |
+          npm ci
+          npm run build
+          node --input-type=module <<'JS'
+          import { readFileSync, statSync } from 'node:fs';
+          const directory = 'public/kanivu-build/';
+          const manifest = JSON.parse(readFileSync(directory + 'manifest.json', 'utf8'));
+          for (const entry of ['resources/css/app.css', 'resources/js/app.js']) {
+            const file = directory + manifest[entry].file;
+            if (!statSync(file).size) throw new Error('Empty asset: ' + file);
+          }
+          JS
+
+      - name: Publish changed assets on the branch watched by Hostinger
+        run: |
+          git add -A -- public/kanivu-build
+          if git diff --cached --quiet; then
+            echo "Production assets are up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Build Hostinger assets for ${GITHUB_SHA:0:7}" -- public/kanivu-build
+          git push origin HEAD:main

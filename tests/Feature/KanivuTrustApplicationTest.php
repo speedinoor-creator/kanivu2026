@@ -370,8 +370,7 @@ class KanivuTrustApplicationTest extends TestCase
         ])->get('/');
 
         $response->assertOk()
-            ->assertSee('https://demo.ngrok-free.dev/build/assets/', false)
-            ->assertDontSee('http://demo.ngrok-free.dev/build/assets/', false);
+            ->assertSee('https://demo.ngrok-free.dev/kanivu-build/assets/', false)
+            ->assertDontSee('http://demo.ngrok-free.dev/kanivu-build/assets/', false);
     }
 }
-
