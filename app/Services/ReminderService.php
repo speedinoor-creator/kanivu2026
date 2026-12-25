@@ -47,7 +47,11 @@ class ReminderService
                         $createdCount++;
                     }
 
-                    $dueDate = FoodSponsorship::calculateNextDate($dueDate, $sponsorship->reminder_frequency);
+                    $dueDate = FoodSponsorship::calculateNextDate(
+                        $dueDate,
+                        $sponsorship->reminder_frequency,
+                        $sponsorship->reminder_day_of_month,
+                    );
                     $iterations++;
                 }
 

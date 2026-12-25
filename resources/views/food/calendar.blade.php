@@ -3,6 +3,7 @@
         'breakfast' => 'border-amber-400 bg-amber-50 text-amber-900',
         'lunch' => 'border-emerald-500 bg-emerald-50 text-emerald-900',
         'dinner' => 'border-blue-400 bg-blue-50 text-blue-900',
+        'tea_snacks' => 'border-violet-400 bg-violet-50 text-violet-900',
         'full_day' => 'border-kanivu-400 bg-kanivu-50 text-kanivu-900',
     ];
 @endphp
@@ -18,7 +19,7 @@
         </div>
         <div class="flex items-center gap-2 text-xs font-bold @max-[50rem]:hidden">
             @foreach ($mealStyles as $meal => $style)
-                <span class="rounded-md border-l-[3px] px-2 py-1 {{ $style }}">{{ ucfirst(str_replace('_', ' ', $meal)) }}</span>
+                <span class="rounded-md border-l-[3px] px-2 py-1 {{ $style }}">{{ $meal === 'tea_snacks' ? 'Tea & Snacks' : ucfirst(str_replace('_', ' ', $meal)) }}</span>
             @endforeach
         </div>
         <nav aria-label="Calendar months" class="flex items-center gap-1 text-xs font-bold text-slate-700 sm:text-sm">
@@ -108,7 +109,7 @@
                                         <dt class="text-slate-500">Status</dt>
                                         <dd>{{ ucfirst($entry->status) }}</dd>
                                         <dt class="text-slate-500">Reminder</dt>
-                                        <dd>{{ $entry->reminderFrequencyLabel() }} @if ($entry->next_reminder_date) &middot; Next {{ $entry->next_reminder_date->format('j M Y') }} @endif</dd>
+                                        <dd>{{ $entry->reminderScheduleLabel() }} @if ($entry->next_reminder_date) &middot; Next {{ $entry->next_reminder_date->format('j M Y') }} @endif</dd>
                                         @if ($entry->remarks)
                                             <dt class="text-slate-500">Remarks</dt>
                                             <dd class="whitespace-pre-line">{{ $entry->remarks }}</dd>

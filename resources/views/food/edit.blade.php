@@ -51,7 +51,7 @@
                     <input type="date" name="sponsorship_date" required value="{{ old('sponsorship_date', $donor->sponsorship_date->toDateString()) }}" class="{{ $inputClass }}">
                 </label>
             @endunless
-            <label class="min-w-0 {{ $standby ? 'sm:col-span-2' : '' }}">{{ $standby ? 'Preferred meal' : 'Meal type' }} *
+            <label class="min-w-0 {{ $standby ? 'sm:col-span-2' : '' }}">{{ $standby ? 'Preferred meal' : 'Meal slot' }} *
                 <select name="{{ $mealField }}" required class="{{ $inputClass }}">
                     @foreach ($mealTypes as $key => $label)
                         <option value="{{ $key }}" @selected(old($mealField, $donor->{$mealField}) === $key)>{{ $label }}</option>
@@ -83,23 +83,15 @@
         </section>
 
         @unless ($standby)
-            <section class="grid gap-4 p-5 sm:grid-cols-2 sm:p-6" x-data="{ frequency: @js(old('reminder_frequency', $donor->reminder_frequency)) }">
-                <h2 class="text-sm font-extrabold text-slate-900 sm:col-span-2">Donor reminders</h2>
-                <label>Frequency *
-                    <select name="reminder_frequency" required x-model="frequency" @change="$refs.nextDate.value = ''" class="{{ $inputClass }}">
-                        @foreach ($frequencies as $key => $label)
-                            <option value="{{ $key }}" @selected(old('reminder_frequency', $donor->reminder_frequency) === $key)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                </label>
-                <label x-show="frequency !== 'none'">Next reminder
-                    <input type="date" x-ref="nextDate" name="next_reminder_date" value="{{ old('next_reminder_date', $donor->next_reminder_date?->toDateString()) }}" class="{{ $inputClass }}">
-                </label>
-                <p class="font-medium leading-relaxed text-slate-500 sm:col-span-2">
-                    <span x-show="frequency !== 'none'">Leave the next date blank to calculate it from the sponsorship date.</span>
-                    Changes apply to future reminders. Existing reminders stay in the inbox or history.
-                </p>
-            </section>
+            @include('food.reminder-options', [
+                'frequencyDefault' => $donor->reminder_frequency,
+                'nextReminderDateDefault' => $donor->next_reminder_date?->toDateString() ?? '',
+                'reminderDayOfMonthDefault' => $reminderDayOfMonth,
+                'reminderWeekdayDefault' => $reminderWeekday,
+                'wrapperClass' => 'grid gap-4 p-5 sm:grid-cols-2 sm:p-6',
+                'inputClass' => $inputClass,
+                'heading' => true,
+            ])
         @endunless
 
         <footer class="flex items-center justify-end gap-4 p-5 sm:p-6">

@@ -105,7 +105,7 @@
                                     </td>
                                     <td class="px-4 py-3 font-bold text-slate-900">{{ $sp->formatted_amount }}</td>
                                     <td class="px-4 py-3 text-xs">
-                                        <span class="px-2 py-0.5 rounded-full bg-slate-100 font-semibold">{{ $sp->reminderFrequencyLabel() }}</span>
+                                        <span class="px-2 py-0.5 rounded-full bg-slate-100 font-semibold">{{ $sp->reminderScheduleLabel() }}</span>
                                         @if ($sp->next_reminder_date)
                                             <div class="text-slate-500 mt-0.5">Next: {{ $sp->next_reminder_date->format('d M Y') }}</div>
                                         @endif
@@ -303,7 +303,7 @@
                                     <p class="text-sm font-bold text-slate-900">{{ $rem->foodSponsorship?->donor_name }}</p>
                                     <p class="text-xs text-slate-600">{{ $rem->foodSponsorship?->donor_phone }} • {{ $rem->foodSponsorship?->mealTypeLabel() }}</p>
                                 </div>
-                                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">{{ $rem->frequency }}</span>
+                                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">{{ $rem->foodSponsorship?->reminderScheduleLabel() ?? $rem->frequency }}</span>
                             </div>
                             <p class="text-xs text-slate-500">Due Date: <span class="font-semibold text-slate-700">{{ $rem->due_date->format('d M Y') }}</span></p>
                             @can('manage-food')

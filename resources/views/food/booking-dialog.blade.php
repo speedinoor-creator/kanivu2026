@@ -25,7 +25,7 @@
             @endif
             @include('food.booking-schedule', ['defaultDate' => $currentMonth->isCurrentMonth() ? today() : $currentMonth])
             <div>
-                <label for="booking-meal_type" class="block text-xs font-bold text-slate-600 mb-1">Meal Type *</label>
+                <label for="booking-meal_type" class="block text-xs font-bold text-slate-600 mb-1">Meal Slot *</label>
                 <select id="booking-meal_type" name="meal_type" class="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
                     @foreach ($mealTypes as $key => $label)
                         <option value="{{ $key }}" @selected(old('meal_type') === $key)>{{ $label }}</option>
@@ -60,20 +60,15 @@
                 <label for="booking-occasion_person_name" class="block text-xs font-bold text-slate-600 mb-1">Honoree Name</label>
                 <input type="text" id="booking-occasion_person_name" name="occasion_person_name" value="{{ old('occasion_person_name') }}" class="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-sm">
             </div>
-            <div class="grid gap-4 sm:grid-cols-2">
-                <div>
-                    <label for="booking-reminder_frequency" class="block text-xs font-bold text-slate-600 mb-1">Reminder</label>
-                    <select id="booking-reminder_frequency" name="reminder_frequency" class="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
-                        @foreach ($frequencies as $key => $label)
-                            <option value="{{ $key }}" @selected(old('reminder_frequency') === $key)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label for="booking-next_reminder_date" class="block text-xs font-bold text-slate-600 mb-1">Next Reminder</label>
-                    <input type="date" id="booking-next_reminder_date" name="next_reminder_date" value="{{ old('next_reminder_date') }}" class="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                </div>
-            </div>
+            @include('food.reminder-options', [
+                'frequencyDefault' => 'none',
+                'nextReminderDateDefault' => '',
+                'reminderDayOfMonthDefault' => '',
+                'reminderWeekdayDefault' => '',
+                'wrapperClass' => 'grid gap-4 sm:grid-cols-2',
+                'inputClass' => 'mt-1 block w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm',
+                'heading' => false,
+            ])
             <div>
                 <label for="booking-remarks" class="block text-xs font-bold text-slate-600 mb-1">Remarks</label>
                 <textarea id="booking-remarks" name="remarks" rows="2" class="w-full min-w-0 rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('remarks') }}</textarea>

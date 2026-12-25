@@ -156,6 +156,7 @@ class KanivuTrustApplicationTest extends TestCase
             'occasion' => 'other',
             'amount_rupees' => '3000.00',
             'reminder_frequency' => 'monthly',
+            'reminder_day_of_month' => 1,
         ])->assertRedirect();
 
         $rangeRows = FoodSponsorship::where('donor_name', 'Range Donor Family')->get();

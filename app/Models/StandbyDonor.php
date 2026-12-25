@@ -13,6 +13,7 @@ class StandbyDonor extends Model
         'breakfast' => 'Breakfast (പ്രഭാതഭക്ഷണം)',
         'lunch' => 'Lunch (ഉച്ചഭക്ഷണം)',
         'dinner' => 'Dinner (അത്താഴം)',
+        'tea_snacks' => 'Tea & Snacks',
         'full_day' => 'Full Day (മുഴുവൻ ദിവസത്തെ ഭക്ഷണം)',
     ];
 

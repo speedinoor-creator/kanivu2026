@@ -15,6 +15,7 @@ class FoodSponsorship extends Model
         'breakfast' => 'Breakfast (പ്രഭാതഭക്ഷണം)',
         'lunch' => 'Lunch (ഉച്ചഭക്ഷണം)',
         'dinner' => 'Dinner (അത്താഴം)',
+        'tea_snacks' => 'Tea & Snacks',
         'full_day' => 'Full Day (മുഴുവൻ ദിവസത്തെ ഭക്ഷണം)',
     ];
 
@@ -68,6 +69,7 @@ class FoodSponsorship extends Model
         'remarks',
         'reminder_frequency',
         'next_reminder_date',
+        'reminder_day_of_month',
         'status',
         'booking_type',
         'batch_group_id',
@@ -79,6 +81,7 @@ class FoodSponsorship extends Model
         return [
             'sponsorship_date' => 'date',
             'next_reminder_date' => 'date',
+            'reminder_day_of_month' => 'integer',
             'amount_paise' => 'integer',
         ];
     }
@@ -148,18 +151,41 @@ class FoodSponsorship extends Model
         return self::REMINDER_FREQUENCIES[$this->reminder_frequency] ?? ucfirst((string) $this->reminder_frequency);
     }
 
+    public function reminderScheduleLabel(): string
+    {
+        return match ($this->reminder_frequency) {
+            'weekly' => $this->next_reminder_date
+                ? 'Weekly on '.$this->next_reminder_date->format('l')
+                : 'Weekly',
+            'monthly' => $this->reminder_day_of_month || $this->next_reminder_date
+                ? 'Monthly on day '.($this->reminder_day_of_month ?? $this->next_reminder_date->day)
+                : 'Monthly',
+            default => $this->reminderFrequencyLabel(),
+        };
+    }
+
     public function bookingTypeLabel(): string
     {
         return self::BOOKING_TYPES[$this->booking_type ?? 'single'] ?? 'Single Day';
     }
 
-    public static function calculateNextDate(Carbon $fromDate, string $frequency): ?Carbon
+    public static function calculateNextDate(Carbon $fromDate, string $frequency, ?int $dayOfMonth = null): ?Carbon
     {
         return match ($frequency) {
             'weekly' => $fromDate->copy()->addWeek(),
-            'monthly' => $fromDate->copy()->addMonthNoOverflow(),
+            'monthly' => self::calculateNextMonthlyDate($fromDate, $dayOfMonth),
             'yearly' => $fromDate->copy()->addYearNoOverflow(),
             default => null,
         };
+    }
+
+    private static function calculateNextMonthlyDate(Carbon $fromDate, ?int $dayOfMonth): Carbon
+    {
+        $nextDate = $fromDate->copy()->addMonthNoOverflow();
+        if ($dayOfMonth === null) {
+            return $nextDate;
+        }
+
+        return $nextDate->startOfMonth()->day(min($dayOfMonth, $nextDate->daysInMonth));
     }
 }

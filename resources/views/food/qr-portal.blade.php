@@ -44,7 +44,7 @@
                     <div class="text-right shrink-0">
                         <div class="text-sm font-extrabold text-slate-900">{{ $item->formatted_amount }}</div>
                         @if ($item->reminder_frequency !== 'none')
-                            <span class="text-[10px] font-bold text-kanivu-700">{{ ucfirst($item->reminder_frequency) }} reminder</span>
+                            <span class="text-[10px] font-bold text-kanivu-700">{{ $item->reminderScheduleLabel() }} reminder</span>
                         @endif
                     </div>
                 </div>
@@ -98,20 +98,15 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Reminder Frequency</label>
-                    <select name="reminder_frequency" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
-                        @foreach ($frequencies as $key => $label)
-                            <option value="{{ $key }}" @selected(old('reminder_frequency', 'yearly') === $key)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Next Reminder Date (Optional)</label>
-                    <input type="date" name="next_reminder_date" value="{{ old('next_reminder_date') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                </div>
-            </div>
+            @include('food.reminder-options', [
+                'frequencyDefault' => 'yearly',
+                'nextReminderDateDefault' => '',
+                'reminderDayOfMonthDefault' => '',
+                'reminderWeekdayDefault' => '',
+                'wrapperClass' => 'grid grid-cols-1 gap-3 sm:grid-cols-2',
+                'inputClass' => 'mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm',
+                'heading' => false,
+            ])
 
             <div>
                 <label class="block text-xs font-bold text-slate-600 mb-1">Remarks</label>
@@ -155,7 +150,7 @@
                 <div class="rounded-xl bg-kanivu-50 border border-kanivu-100 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                     <div class="text-xs">
                         <p class="font-bold text-slate-900">{{ $rem->foodSponsorship?->donor_name }} • {{ $rem->foodSponsorship?->donor_phone }}</p>
-                        <p class="text-slate-600">Due: {{ $rem->due_date->format('d M Y') }} ({{ ucfirst($rem->frequency) }})</p>
+                        <p class="text-slate-600">Due: {{ $rem->due_date->format('d M Y') }} ({{ $rem->foodSponsorship?->reminderScheduleLabel() ?? ucfirst($rem->frequency) }})</p>
                     </div>
                     @can('manage-qr-food')
                         <div class="flex gap-2">
