@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class MedicineController extends Controller
@@ -69,14 +71,40 @@ class MedicineController extends Controller
     public function storeResident(Request $request): RedirectResponse
     {
         $validated = $request->validate([
+            'application_number' => ['nullable', 'string', 'max:100'],
+            'photo' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:5120'],
             'full_name' => ['required', 'string', 'max:150'],
+            'name_ml' => ['nullable', 'string', 'max:150'],
             'age' => ['nullable', 'integer', 'min:1', 'max:120'],
             'gender' => ['required', 'in:'.implode(',', array_keys(Resident::GENDERS))],
+            'address' => ['nullable', 'string', 'max:5000'],
             'room_number' => ['nullable', 'string', 'max:30'],
+            'guardian_name' => ['nullable', 'string', 'max:150'],
+            'guardian_relationship' => ['nullable', 'string', 'max:100'],
+            'guardian_address' => ['nullable', 'string', 'max:5000'],
+            'guardian_phone' => ['nullable', 'string', 'max:50'],
+            'occupation' => ['nullable', 'string', 'max:150'],
+            'monthly_income' => ['nullable', 'string', 'max:80'],
+            'category' => ['nullable', 'in:വികലാംഗ,അനാഥ,അഗതി,Other'],
             'health_conditions' => ['nullable', 'string', 'max:1000'],
             'allergies' => ['nullable', 'string', 'max:500'],
+            'education' => ['nullable', 'string', 'max:150'],
+            'identification_marks' => ['nullable', 'string', 'max:3000'],
+            'joining_reason' => ['nullable', 'string', 'max:5000'],
             'emergency_contact' => ['nullable', 'string', 'max:120'],
+            'declarant_name' => ['nullable', 'string', 'max:150'],
+            'declaration_date' => ['nullable', 'date'],
+            'office_care_of' => ['nullable', 'string', 'max:150'],
         ]);
+
+        if ($request->hasFile('photo')) {
+            $photoPath = $request->file('photo')->store('residents', 'public');
+            if ($photoPath === false) {
+                throw ValidationException::withMessages(['photo' => 'The resident photo could not be saved.']);
+            }
+            $validated['photo_path'] = $photoPath;
+        }
+        unset($validated['photo']);
 
         $resident = Resident::create(array_merge($validated, ['is_active' => true]));
 

@@ -23,6 +23,7 @@ Vite 8 + Tailwind CSS 4; Alpine.js 3 for Blade interactions.
 - Blade: `resources/views/meds/index.blade.php` includes `resources/views/meds/forms.blade.php`; modal ID `add-resident`
 - Open JS: `@click="$refs.resident.showModal()"`; `?open=add-resident` auto-opens and cleans the URL; validation errors also auto-open
 - `?sort=newest` is used after a successful Add Resident redirect, and `open_resident` opens the resident details `<details>`.
+- Resident applications support bilingual name, contact/address, category, livelihood, education, health/application/declaration details; uploaded photos use the public disk and appear in the directory.
 
 ## Deploy Notes
 - Hostinger shared hosting deploys the repository into `public_html`.

@@ -65,7 +65,17 @@
                 <details class="group" {{ session('open_resident') === $resident->id ? 'open' : '' }}>
                     <summary class="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-3 gap-y-2 px-4 py-4 hover:bg-slate-50 group-open:bg-kanivu-50/50 @2xl:grid-cols-[minmax(0,2fr)_1fr_6rem_7rem_1rem] @2xl:gap-4 @2xl:px-5 [&::-webkit-details-marker]:hidden">
                         <span class="min-w-0 wrap-anywhere">
-                            <span class="block text-sm font-extrabold text-slate-900 sm:text-base">{{ $resident->full_name }}</span>
+                            <span class="flex items-center gap-3">
+                                @if ($resident->photo_path)
+                                    <img src="{{ Storage::disk('public')->url($resident->photo_path) }}" alt="{{ $resident->full_name }}" class="size-12 shrink-0 rounded-lg object-cover">
+                                @endif
+                                <span>
+                                    <span class="block text-sm font-extrabold text-slate-900 sm:text-base">{{ $resident->full_name }}</span>
+                                    @if ($resident->name_ml)
+                                        <span class="block text-xs text-slate-600">{{ $resident->name_ml }}</span>
+                                    @endif
+                                </span>
+                            </span>
                             @if ($resident->allergies)
                                 <span class="mt-0.5 block text-xs font-semibold text-rose-700">Allergies: {{ $resident->allergies }}</span>
                             @endif
@@ -79,11 +89,8 @@
                     </summary>
                     <div class="space-y-4 px-4 pt-3 pb-5 sm:px-5">
                         <div class="flex flex-wrap items-center justify-between gap-3">
-                            <div class="text-sm wrap-anywhere text-slate-600">
+                            <div class="text-sm text-slate-600">
                                 <p>{{ $resident->age ? $resident->age.' yrs · ' : '' }}{{ ucfirst($resident->gender) }}</p>
-                                @if ($resident->health_conditions)
-                                    <p class="mt-1">{{ $resident->health_conditions }}</p>
-                                @endif
                             </div>
                             @can('manage-meds')
                                 <form method="POST" action="{{ route('meds.residents.toggle', $resident) }}">
@@ -93,6 +100,41 @@
                                     </button>
                                 </form>
                             @endcan
+                        </div>
+                        @php
+                            $applicationDetails = [
+                                'Application / Form No' => $resident->application_number,
+                                'Address' => $resident->address,
+                                'Guardian' => trim(implode(' / ', array_filter([$resident->guardian_name, $resident->guardian_relationship]))),
+                                'Guardian Address' => $resident->guardian_address,
+                                'Guardian Phone' => $resident->guardian_phone,
+                                'Job / Occupation' => $resident->occupation,
+                                'Monthly Income' => $resident->monthly_income,
+                                'Category' => $resident->category,
+                                'Health Condition' => $resident->health_conditions,
+                                'Education' => $resident->education,
+                                'Identification Marks' => $resident->identification_marks,
+                                'Reason for Joining' => $resident->joining_reason,
+                                'Emergency Contact' => $resident->emergency_contact,
+                                'Declarant Name' => $resident->declarant_name,
+                                'Declaration Date' => $resident->declaration_date?->format('d M Y'),
+                                'Office Use: C/O' => $resident->office_care_of,
+                            ];
+                        @endphp
+                        <div class="grid gap-4 @md:grid-cols-[auto_minmax(0,1fr)]">
+                            @if ($resident->photo_path)
+                                <img src="{{ Storage::disk('public')->url($resident->photo_path) }}" alt="{{ $resident->full_name }}" class="max-h-64 w-40 rounded-xl object-cover">
+                            @endif
+                            <dl class="grid min-w-0 gap-3 text-sm @sm:grid-cols-2">
+                                @foreach ($applicationDetails as $label => $value)
+                                    @if (filled($value))
+                                        <div class="wrap-anywhere">
+                                            <dt class="text-xs font-bold text-slate-500">{{ $label }}</dt>
+                                            <dd class="text-slate-700">{{ $value }}</dd>
+                                        </div>
+                                    @endif
+                                @endforeach
+                            </dl>
                         </div>
                         <div class="space-y-2">
                             @forelse ($resident->medicineSchedules as $sched)

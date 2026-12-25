@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Resident;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ResidentDirectoryTest extends TestCase
@@ -25,6 +27,48 @@ class ResidentDirectoryTest extends TestCase
         ])->assertSessionHasNoErrors()->assertRedirect(route('meds.index', ['sort' => 'newest']));
 
         return Resident::where('full_name', $name)->firstOrFail();
+    }
+
+    public function test_application_details_and_photo_are_saved_and_shown_in_the_directory(): void
+    {
+        $this->signIn();
+        Storage::fake('public');
+
+        $this->post(route('meds.residents.store'), [
+            '_error_bag' => 'resident',
+            'application_number' => 'KAN-2026-01',
+            'photo' => UploadedFile::fake()->image('resident.jpg'),
+            'full_name' => 'Sample Resident',
+            'name_ml' => 'സാമ്പിൾ',
+            'gender' => 'female',
+            'address' => 'Resident address',
+            'guardian_name' => 'Guardian Person',
+            'guardian_relationship' => 'Daughter',
+            'guardian_address' => 'Guardian address',
+            'guardian_phone' => '1234567890',
+            'occupation' => 'Teacher',
+            'monthly_income' => '25000',
+            'category' => 'അനാഥ',
+            'health_conditions' => 'Needs daily care',
+            'education' => 'Secondary',
+            'identification_marks' => 'Small scar',
+            'joining_reason' => 'Needs support',
+            'declarant_name' => 'Declarant Person',
+            'declaration_date' => '2026-12-25',
+            'office_care_of' => 'Office note',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('meds.index', ['sort' => 'newest']));
+
+        $resident = Resident::where('application_number', 'KAN-2026-01')->firstOrFail();
+        Storage::disk('public')->assertExists($resident->photo_path);
+        $this->assertSame('അനാഥ', $resident->category);
+        $this->assertSame('Guardian Person', $resident->guardian_name);
+        $this->assertSame('2026-12-25', $resident->declaration_date->toDateString());
+
+        $this->get(route('meds.index'))->assertOk()
+            ->assertSee('Sample Resident')
+            ->assertSee('സാമ്പിൾ')
+            ->assertSee('Guardian address')
+            ->assertSee(Storage::disk('public')->url($resident->photo_path));
     }
 
     public function test_directory_pages_and_search_do_not_limit_the_schedule_options(): void

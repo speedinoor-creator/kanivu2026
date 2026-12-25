@@ -15,13 +15,30 @@ class Resident extends Model
     ];
 
     protected $fillable = [
+        'application_number',
+        'photo_path',
         'full_name',
+        'name_ml',
         'age',
         'gender',
+        'address',
         'room_number',
+        'guardian_name',
+        'guardian_relationship',
+        'guardian_address',
+        'guardian_phone',
+        'occupation',
+        'monthly_income',
+        'category',
         'health_conditions',
         'allergies',
+        'education',
+        'identification_marks',
+        'joining_reason',
         'emergency_contact',
+        'declarant_name',
+        'declaration_date',
+        'office_care_of',
         'is_active',
     ];
 
@@ -29,6 +46,7 @@ class Resident extends Model
     {
         return [
             'age' => 'integer',
+            'declaration_date' => 'date',
             'is_active' => 'boolean',
         ];
     }
