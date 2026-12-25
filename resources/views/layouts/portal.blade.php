@@ -83,8 +83,16 @@
                 <div class="space-y-1">
                     <p x-show="!collapsed" class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Resident Care</p>
                     @can('view-meds')
+                        @can('manage-meds')
+                            <a href="{{ route('meds.index', ['open' => 'add-resident']) }}"
+                               class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('meds.*') && request()->query('open') === 'add-resident' ? 'bg-kanivu-700 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100' }}"
+                               title="Add Resident">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m6-6H6"/></svg>
+                                <span x-show="!collapsed">Add Resident</span>
+                            </a>
+                        @endcan
                         <a href="{{ route('meds.index') }}"
-                           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('meds.*') ? 'bg-kanivu-700 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100' }}"
+                           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('meds.*') && request()->query('open') !== 'add-resident' ? 'bg-kanivu-700 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100' }}"
                            title="Medicines & Residents">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>
                             <span x-show="!collapsed">Medicines &amp; Residents</span>

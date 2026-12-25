@@ -1,0 +1,30 @@
+# PROJECT_MAP
+
+## Overview
+KANIVU Charitable Trust operations app: public site, sponsorship, resident medicine care, accounting, CMS, users, and QR portals. Laravel 13 / PHP 8.3.
+Vite 8 + Tailwind CSS 4; Alpine.js 3 for Blade interactions.
+
+## Layouts & Navigation
+- Main admin layout: `resources/views/layouts/portal.blade.php`
+- Left sidebar Blade: `resources/views/layouts/portal.blade.php` (inline `<aside>`/`<nav>`; no separate sidebar partial)
+- Resident Care: heading `Resident Care`; links `Add Resident`, `Medicines & Residents` (`meds.index`) and `QR Meds Portal` (`qr.meds`)
+
+## Key Modules & Routes
+- Public Site: `/` + `/about`, `/services`, `/gallery`, `/contact` — `app/Http/Controllers/PublicSiteController.php`
+- Food Sponsorship: `/admin/food`, `/qr/food`, `/food/*` — `app/Http/Controllers/FoodSponsorshipController.php`
+- Medicine/Resident Care: `/admin/meds`, `/qr/meds`, `/meds/*` — `app/Http/Controllers/MedicineController.php`
+- Accounting: `/admin/accounting` — `app/Http/Controllers/AccountingController.php`
+- CMS: `/admin/cms` — `app/Http/Controllers/Admin/CmsController.php`
+- Users: `/admin/users`, `/admin/roles` — `app/Http/Controllers/Admin/UserController.php`, `app/Http/Controllers/Admin/PortalRoleController.php`
+- QR Portals: `/admin/qr-codes`, `/qr/food`, `/qr/meds` — `app/Http/Controllers/QrPortalController.php`, `app/Http/Controllers/FoodSponsorshipController.php`, `app/Http/Controllers/MedicineController.php`
+
+## Resident Care Details
+- Add Resident route: `POST /meds/residents` → `MedicineController::storeResident`
+- Blade: `resources/views/meds/index.blade.php` includes `resources/views/meds/forms.blade.php`; modal ID `add-resident`
+- Open JS: `@click="$refs.resident.showModal()"`; `?open=add-resident` auto-opens and cleans the URL; validation errors also auto-open
+- `?sort=newest` is used after a successful Add Resident redirect, and `open_resident` opens the resident details `<details>`.
+
+## Deploy Notes
+- Hostinger shared hosting deploys the repository into `public_html`.
+- Root `.htaccess` forwards requests to `public/`.
+- `public/build` is committed because the Hostinger server has no `npm`.

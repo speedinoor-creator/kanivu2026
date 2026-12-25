@@ -1,5 +1,9 @@
 <dialog id="add-resident" x-ref="resident" aria-labelledby="resident-title"
-        @if ($errors->getBag('resident')->any()) x-init="$nextTick(() => $el.showModal())" @endif
+        @if ($errors->getBag('resident')->any())
+            x-init="$nextTick(() => $el.showModal())"
+        @elseif (request()->query('open') === 'add-resident')
+            x-init="$nextTick(() => { const url = new URL(location.href); url.searchParams.delete('open'); history.replaceState(null, '', url.pathname + url.search + url.hash); $el.showModal() })"
+        @endif
         class="m-auto max-h-[92dvh] w-[min(38rem,94vw)] overflow-y-auto rounded-2xl bg-white text-slate-900 shadow-xl backdrop:bg-slate-950/50">
     <form action="{{ route('meds.residents.store') }}" method="POST">
         @csrf
