@@ -106,6 +106,7 @@ Route::middleware(['auth', 'role'])->group(function (): void {
     // Admin-only User & Role Management
     Route::middleware('can:manage-users')->group(function (): void {
         Route::get('/admin/roles', [PortalRoleController::class, 'index'])->name('admin.roles.index');
+        Route::post('/admin/roles/setup', [PortalRoleController::class, 'setup'])->middleware('throttle:5,1')->name('admin.roles.setup');
         Route::post('/admin/roles', [PortalRoleController::class, 'store'])->name('admin.roles.store');
         Route::get('/admin/roles/{role}/edit', [PortalRoleController::class, 'index'])->name('admin.roles.edit');
         Route::patch('/admin/roles/{role}', [PortalRoleController::class, 'update'])->name('admin.roles.update');

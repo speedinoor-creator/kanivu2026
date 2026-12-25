@@ -13,7 +13,7 @@ class PortalRoleRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('manage-users');
+        return $this->user()->can('manage-users') && PortalRole::isReady();
     }
 
     protected function prepareForValidation(): void

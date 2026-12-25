@@ -15,7 +15,8 @@ class UserController extends Controller
 {
     public function index(?User $editing = null): View
     {
-        $customRoles = PortalRole::orderBy('name')->get();
+        $rolesReady = PortalRole::isReady();
+        $customRoles = $rolesReady ? PortalRole::orderBy('name')->get() : collect();
         $access = [User::ROLE_ADMIN => ['full' => ['All pages, including Users & Roles']]];
         foreach (User::DEFAULT_PAGES as $key => $pages) {
             foreach ($pages as $page) {
@@ -29,6 +30,7 @@ class UserController extends Controller
         }
 
         return view('admin.users.index', [
+            'rolesReady' => $rolesReady,
             'users' => User::orderBy('role')->orderBy('name')->get(),
             'roles' => User::ROLES + $customRoles->pluck('name', 'id')->all(),
             'access' => $access,

@@ -12,7 +12,7 @@ class UserRolesRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('manage-users');
+        return $this->user()->can('manage-users') && PortalRole::isReady();
     }
 
     /** @return array<string, array<int, mixed>> */

@@ -6,6 +6,7 @@ use Database\Factories\PortalRoleFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
 
 class PortalRole extends Model
 {
@@ -24,6 +25,11 @@ class PortalRole extends Model
     ];
 
     protected $fillable = ['name', 'permissions'];
+
+    public static function isReady(): bool
+    {
+        return Schema::hasTable('portal_roles') && Schema::hasColumn('users', 'additional_roles');
+    }
 
     protected function casts(): array
     {

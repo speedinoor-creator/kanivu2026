@@ -89,7 +89,9 @@ class User extends Authenticatable
     {
         $ids = array_diff($this->roleKeys(), array_keys(self::ROLES));
 
-        return $ids === [] ? [] : once(fn (): array => PortalRole::whereKey($ids)->get()->all());
+        return $ids === [] ? [] : once(fn (): array => PortalRole::isReady()
+            ? PortalRole::whereKey($ids)->get()->all()
+            : []);
     }
 
     public function pageAccess(string $page): ?string

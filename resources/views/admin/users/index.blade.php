@@ -8,15 +8,25 @@
         <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Users &amp; Roles</h1>
         <p class="mt-1 text-sm text-slate-600">Create roles with page permissions, then assign them to your team.</p>
     </div>
-    <a href="{{ route('admin.roles.index') }}" class="inline-flex items-center gap-2 rounded-xl bg-kanivu-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-kanivu-900">
-        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path stroke-linecap="round" stroke-linejoin="round" d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Zm-3 9 2 2 4-4"/>
-        </svg>
-        Manage Roles
-    </a>
+    @if ($rolesReady)
+        <a href="{{ route('admin.roles.index') }}" class="inline-flex items-center gap-2 rounded-xl bg-kanivu-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-kanivu-900">
+            <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Zm-3 9 2 2 4-4"/>
+            </svg>
+            Manage Roles
+        </a>
+    @endif
 </header>
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
     <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 h-fit">
+        @unless ($rolesReady)
+            <h2 class="text-lg font-extrabold text-slate-900">Finish setting up roles</h2>
+            <p class="mt-2 text-sm text-slate-600">Complete this one-time database update to add users and assign roles. Your existing accounts and passwords will stay the same.</p>
+            <form method="POST" action="{{ route('admin.roles.setup') }}" class="mt-4">
+                @csrf
+                <button type="submit" class="w-full cursor-pointer rounded-xl bg-kanivu-700 py-2.5 text-sm font-bold text-white hover:bg-kanivu-900">Set up roles</button>
+            </form>
+        @else
         <h2 class="text-lg font-extrabold text-slate-900 mb-3">{{ $editing ? 'Edit Roles' : 'Add User' }}</h2>
         <form method="POST" action="{{ $editing ? route('admin.users.update', $editing) : route('admin.users.store') }}" class="space-y-4">
             @csrf
@@ -78,6 +88,7 @@
                 <a href="{{ route('admin.users.index') }}" class="block text-center text-sm font-semibold text-kanivu-700 hover:underline">Cancel</a>
             @endif
         </form>
+        @endunless
     </div>
 
     <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 overflow-hidden">
@@ -115,7 +126,9 @@
                             </td>
                             <td class="px-4 py-3 text-right">
                                 <div class="flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs font-bold text-kanivu-700">
-                                    <a href="{{ route('admin.users.edit', $u) }}" aria-label="Edit roles for {{ $u->name }}" class="rounded-lg border border-kanivu-200 px-3 py-1.5 hover:bg-kanivu-100">Edit</a>
+                                    @if ($rolesReady)
+                                        <a href="{{ route('admin.users.edit', $u) }}" aria-label="Edit roles for {{ $u->name }}" class="rounded-lg border border-kanivu-200 px-3 py-1.5 hover:bg-kanivu-100">Edit</a>
+                                    @endif
                                     @unless ($u->is(auth()->user()))
                                         <form method="POST" action="{{ route('admin.users.toggle', $u) }}">
                                             @csrf @method('PATCH')

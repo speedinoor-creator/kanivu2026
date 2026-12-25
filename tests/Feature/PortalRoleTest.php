@@ -7,7 +7,10 @@ use App\Models\FoodSponsorship;
 use App\Models\Page;
 use App\Models\PortalRole;
 use App\Models\User;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -22,6 +25,47 @@ class PortalRoleTest extends TestCase
             'role' => $role,
             'is_active' => true,
         ]);
+    }
+
+    public function test_an_administrator_can_finish_a_pending_roles_upgrade_without_changing_existing_users(): void
+    {
+        $admin = $this->member('admin');
+        $staff = $this->member('staff');
+        $staff->additional_roles = ['caretaker'];
+        $staff->save();
+        $migration = '2026_12_24_212559_create_portal_roles_table';
+        Schema::drop('portal_roles');
+        DB::table('migrations')->where('migration', $migration)->delete();
+
+        $this->post(route('admin.roles.setup'))->assertRedirect(route('login'));
+        $this->actingAs($staff)->post(route('admin.roles.setup'))->assertForbidden();
+        $this->actingAs($admin)->get(route('admin.users.index'))->assertOk()
+            ->assertSee($staff->username)->assertSee('Set up roles')->assertDontSee('Manage Roles');
+        $this->get(route('admin.roles.index'))->assertRedirect(route('admin.users.index'));
+        $this->assertFalse(Schema::hasTable('portal_roles'));
+
+        $this->post(route('admin.roles.setup'))->assertRedirect(route('admin.users.index'))->assertSessionHasNoErrors();
+        $this->get(route('admin.users.index'))->assertOk()->assertSee('Manage Roles')->assertDontSee('Set up roles');
+        $role = PortalRole::factory()->create();
+        $this->post(route('admin.roles.setup'))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('portal_roles', ['id' => $role->id]);
+        $this->assertSame(1, DB::table('migrations')->where('migration', $migration)->count());
+        $this->assertSame(['staff', 'caretaker'], $staff->fresh()->roleKeys());
+    }
+
+    public function test_setup_can_add_the_missing_user_column_without_replacing_existing_roles(): void
+    {
+        $admin = $this->member('admin');
+        $role = PortalRole::factory()->create();
+        Schema::table('users', function (Blueprint $table): void {
+            $table->dropColumn('additional_roles');
+        });
+        DB::table('migrations')->where('migration', '2026_12_21_140105_add_additional_roles_to_users_table')->delete();
+
+        $this->actingAs($admin)->get(route('admin.users.index'))->assertOk()->assertSee('Set up roles');
+        $this->post(route('admin.roles.setup'))->assertSessionHasNoErrors();
+        $this->assertTrue(Schema::hasColumn('users', 'additional_roles'));
+        $this->assertDatabaseHas('portal_roles', ['id' => $role->id]);
     }
 
     public function test_an_administrator_can_create_assign_and_revise_a_shared_role(): void
