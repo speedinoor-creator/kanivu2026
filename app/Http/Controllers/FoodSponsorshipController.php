@@ -10,6 +10,8 @@ use App\Support\Money;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -19,18 +21,26 @@ class FoodSponsorshipController extends Controller
 {
     public function index(Request $request, ReminderService $reminderService): View
     {
-        $reminderService->ensureDailyCheckRan();
+        if ($request->user()->can('manage-food')) {
+            $reminderService->ensureDailyCheckRan();
+        }
 
         $currentMonth = $this->resolveMonth($request);
 
-        $sponsorships = FoodSponsorship::query()
-            ->with('creator')
-            ->forMonth((int) $currentMonth->year, (int) $currentMonth->month)
+        $gridStart = $currentMonth->copy()->startOfWeek(Carbon::SUNDAY);
+        $gridEnd = $currentMonth->copy()->endOfMonth()->endOfWeek(Carbon::SATURDAY);
+        $bookings = FoodSponsorship::query()
+            ->where('sponsorship_date', '>=', $gridStart->toDateString())
+            ->where('sponsorship_date', '<', $gridEnd->copy()->addDay()->toDateString())
             ->orderBy('sponsorship_date')
             ->orderBy('meal_type')
             ->get();
 
-        $calendarDays = $this->buildCalendarGrid($currentMonth, $sponsorships);
+        $calendarDays = $this->buildCalendarGrid($currentMonth, $gridStart, $gridEnd, $bookings);
+        $activeBookings = $bookings->filter(
+            fn (FoodSponsorship $booking): bool => $booking->status !== 'cancelled'
+                && $booking->sponsorship_date->isSameMonth($currentMonth)
+        );
 
         $pendingReminders = DonorReminder::query()
             ->with('foodSponsorship')
@@ -38,27 +48,29 @@ class FoodSponsorshipController extends Controller
             ->ordered()
             ->get();
 
-        $recentHandledReminders = DonorReminder::query()
-            ->with(['foodSponsorship', 'handler'])
-            ->whereIn('status', ['sent', 'dismissed'])
-            ->orderByDesc('updated_at')
-            ->take(10)
-            ->get();
-
-        $standbyDonors = StandbyDonor::query()
-            ->orderByDesc('is_active')
-            ->orderBy('donor_name')
-            ->get();
+        $standbySearch = trim((string) $request->string('standby_search')->substr(0, 150));
+        $standbyDonors = StandbyDonor::query();
+        if ($standbySearch !== '') {
+            $standbyDonors->whereAny(['donor_name', 'donor_phone', 'donor_email'], 'like', "%{$standbySearch}%");
+        }
+        if ($request->query('standby_sort') === 'recent') {
+            $standbyDonors->orderByDesc('id');
+        } else {
+            $standbyDonors->orderByDesc('is_active')
+                ->orderBy('donor_name', $request->query('standby_sort') === 'desc' ? 'desc' : 'asc')
+                ->orderBy('id');
+        }
 
         return view('food.index', [
             'currentMonth' => $currentMonth,
             'prevMonth' => $currentMonth->copy()->subMonth()->format('Y-m'),
             'nextMonth' => $currentMonth->copy()->addMonth()->format('Y-m'),
-            'sponsorships' => $sponsorships,
+            'activeBookings' => $activeBookings,
+            'sponsorships' => $this->sponsorshipList($request, $currentMonth),
             'calendarDays' => $calendarDays,
             'pendingReminders' => $pendingReminders,
-            'recentHandledReminders' => $recentHandledReminders,
-            'standbyDonors' => $standbyDonors,
+            'standbyActiveCount' => StandbyDonor::active()->count(),
+            'standbyDonors' => $standbyDonors->paginate(10, pageName: 'standby_page')->withQueryString()->fragment('standby-donors'),
             'mealTypes' => FoodSponsorship::MEAL_TYPES,
             'occasions' => FoodSponsorship::OCCASIONS,
             'frequencies' => FoodSponsorship::REMINDER_FREQUENCIES,
@@ -68,9 +80,40 @@ class FoodSponsorshipController extends Controller
         ]);
     }
 
+    /** @return LengthAwarePaginator<int, FoodSponsorship> */
+    private function sponsorshipList(Request $request, Carbon $month): LengthAwarePaginator
+    {
+        $query = FoodSponsorship::query();
+        if ($request->query('scope') !== 'all') {
+            $query->forMonth($month->year, $month->month);
+        }
+
+        $search = trim((string) $request->string('search')->substr(0, 150));
+        if ($search !== '') {
+            $query->whereAny(['donor_name', 'donor_phone', 'donor_email', 'occasion_person_name'], 'like', "%{$search}%");
+        }
+
+        [$column, $direction] = match ($request->query('sort')) {
+            'date_desc' => ['sponsorship_date', 'desc'],
+            'donor_asc' => ['donor_name', 'asc'],
+            'donor_desc' => ['donor_name', 'desc'],
+            'amount_desc' => ['amount_paise', 'desc'],
+            'amount_asc' => ['amount_paise', 'asc'],
+            default => ['sponsorship_date', 'asc'],
+        };
+
+        return $query->orderBy($column, $direction)
+            ->orderBy('id')
+            ->paginate(10)
+            ->withQueryString()
+            ->fragment('sponsorships');
+    }
+
     public function qrPortal(Request $request, ReminderService $reminderService): View
     {
-        $reminderService->ensureDailyCheckRan();
+        if ($request->user()->can('manage-qr-food')) {
+            $reminderService->ensureDailyCheckRan();
+        }
 
         $selectedDate = $request->query('date', today()->toDateString());
         try {
@@ -125,21 +168,20 @@ class FoodSponsorshipController extends Controller
         $bookingTypeKeys = implode(',', array_keys(FoodSponsorship::BOOKING_TYPES));
         $weekdayKeys = implode(',', array_keys(FoodSponsorship::WEEKDAYS));
 
+        if (! $request->has('repeat_weekdays') && $request->filled('repeat_weekday')) {
+            $request->merge(['repeat_weekdays' => [$request->input('repeat_weekday')]]);
+        }
+
         $validated = $request->validate([
             'booking_type' => ['nullable', "in:{$bookingTypeKeys}"],
-            'sponsorship_date' => ['required', 'date'],
-            'end_date' => ['nullable', 'required_if:booking_type,range,weekly_pattern', 'date', 'after_or_equal:sponsorship_date'],
-            'repeat_weekday' => ['nullable', 'required_if:booking_type,weekly_pattern', "in:{$weekdayKeys}"],
-            'meal_type' => ['required', 'in:' . implode(',', array_keys(FoodSponsorship::MEAL_TYPES))],
-            'donor_name' => ['required', 'string', 'max:150'],
-            'donor_phone' => ['required', 'string', 'max:25'],
-            'donor_email' => ['nullable', 'email', 'max:160'],
-            'occasion' => ['required', 'in:' . implode(',', array_keys(FoodSponsorship::OCCASIONS))],
-            'occasion_person_name' => ['nullable', 'string', 'max:150'],
-            'amount_rupees' => ['nullable', 'regex:/^\d+(?:\.\d{1,2})?$/'],
-            'remarks' => ['nullable', 'string', 'max:1000'],
-            'reminder_frequency' => ['required', 'in:' . implode(',', array_keys(FoodSponsorship::REMINDER_FREQUENCIES))],
-            'next_reminder_date' => ['nullable', 'date'],
+            'end_date' => ['exclude_unless:booking_type,range,weekly_pattern', 'required', 'date_format:Y-m-d', 'after_or_equal:sponsorship_date'],
+            'repeat_weekdays' => ['exclude_unless:booking_type,weekly_pattern', 'required', 'array', 'list', 'max:7'],
+            'repeat_weekdays.*' => ['required', 'string', 'distinct', "in:{$weekdayKeys}"],
+            ...$this->sponsorshipRules(),
+        ], [
+            'repeat_weekdays.required' => 'Select at least one day of the week.',
+            'repeat_weekdays.*.distinct' => 'Select each weekday only once.',
+            'repeat_weekdays.*.in' => 'Select a valid day of the week.',
         ]);
 
         $bookingType = $validated['booking_type'] ?? 'single';
@@ -152,31 +194,26 @@ class FoodSponsorshipController extends Controller
             $bookingType,
             $startDate,
             $endDate,
-            $validated['repeat_weekday'] ?? null
+            $validated['repeat_weekdays'] ?? []
         );
 
         if (empty($dates)) {
             return back()
                 ->withInput()
-                ->withErrors(['repeat_weekday' => 'No matching dates found between the selected Start Date and End Date.']);
+                ->withErrors(['repeat_weekdays' => 'None of the selected weekdays fall within this date range.']);
         }
 
-        if (count($dates) > 180) {
+        if (count($dates) > FoodSponsorship::MAX_BOOKINGS) {
             return back()
                 ->withInput()
-                ->withErrors(['end_date' => 'Maximum 180 dates can be booked at once. Please shorten the date range.']);
+                ->withErrors(['end_date' => 'Book up to '.FoodSponsorship::MAX_BOOKINGS.' dates at once. Please shorten the date range.']);
         }
 
         $batchGroupId = count($dates) > 1 ? (string) Str::uuid() : null;
         $amountPaise = Money::toPaise($validated['amount_rupees'] ?? '0');
         $frequency = $validated['reminder_frequency'];
 
-        $anchorReminderDate = null;
-        if ($frequency !== 'none') {
-            $anchorReminderDate = ! empty($validated['next_reminder_date'])
-                ? Carbon::parse($validated['next_reminder_date'])->toDateString()
-                : FoodSponsorship::calculateNextDate($dates[0], $frequency)?->toDateString();
-        }
+        $anchorReminderDate = $this->nextReminderDate($dates[0], $frequency, $validated['next_reminder_date'] ?? null);
 
         DB::transaction(function () use ($dates, $validated, $bookingType, $batchGroupId, $amountPaise, $frequency, $anchorReminderDate, $request): void {
             foreach ($dates as $idx => $date) {
@@ -205,22 +242,54 @@ class FoodSponsorshipController extends Controller
 
         $count = count($dates);
         $message = $count === 1
-            ? 'Food sponsorship recorded for ' . $dates[0]->format('d M Y') . '.'
+            ? 'Food sponsorship recorded for '.$dates[0]->format('d M Y').'.'
             : sprintf(
-                'Booked %d %s sponsorship date(s) from %s to %s.',
+                'Booked %d sponsorships from %s to %s.',
                 $count,
-                $bookingType === 'weekly_pattern' ? ucfirst((string) $validated['repeat_weekday']) : 'daily',
                 $dates[0]->format('d M Y'),
                 $dates[$count - 1]->format('d M Y')
             );
 
-        return back()->with('status', $message);
+        $redirect = $request->routeIs('qr.food.sponsorships.store')
+            ? to_route('qr.food', ['date' => $dates[0]->toDateString()])
+            : to_route('food.index', ['month' => $dates[0]->format('Y-m')]);
+
+        return $redirect->with('status', $message);
+    }
+
+    public function edit(FoodSponsorship $sponsorship): View
+    {
+        return view('food.edit', [
+            'donor' => $sponsorship,
+            'standby' => false,
+            'mealTypes' => FoodSponsorship::MEAL_TYPES,
+            'occasions' => FoodSponsorship::OCCASIONS,
+            'frequencies' => FoodSponsorship::REMINDER_FREQUENCIES,
+            'month' => $sponsorship->sponsorship_date->format('Y-m'),
+        ]);
+    }
+
+    public function update(Request $request, FoodSponsorship $sponsorship): RedirectResponse
+    {
+        $validated = $request->validate($this->sponsorshipRules());
+        $date = Carbon::parse($validated['sponsorship_date']);
+        $validated['amount_paise'] = Money::toPaise($validated['amount_rupees'] ?? '0');
+        unset($validated['amount_rupees']);
+        $validated['next_reminder_date'] = $this->nextReminderDate(
+            $date, $validated['reminder_frequency'], $validated['next_reminder_date'] ?? null
+        );
+
+        $sponsorship->update($validated);
+
+        return to_route('food.index', ['month' => $date->format('Y-m')])
+            ->with('status', 'Sponsorship updated for '.$date->format('d M Y').'.')
+            ->with('updated_day', $date->toDateString());
     }
 
     public function updateStatus(Request $request, FoodSponsorship $sponsorship): RedirectResponse
     {
         $validated = $request->validate([
-            'status' => ['required', 'in:' . implode(',', array_keys(FoodSponsorship::STATUSES))],
+            'status' => ['required', 'in:'.implode(',', array_keys(FoodSponsorship::STATUSES))],
         ]);
 
         $sponsorship->update(['status' => $validated['status']]);
@@ -244,13 +313,7 @@ class FoodSponsorshipController extends Controller
 
     public function storeStandby(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'donor_name' => ['required', 'string', 'max:150'],
-            'donor_phone' => ['required', 'string', 'max:25'],
-            'donor_email' => ['nullable', 'email', 'max:160'],
-            'preferred_meal' => ['required', 'in:' . implode(',', array_keys(StandbyDonor::PREFERRED_MEALS))],
-            'notes' => ['nullable', 'string', 'max:1000'],
-        ]);
+        $validated = $request->validate($this->standbyRules());
 
         StandbyDonor::create(array_merge($validated, [
             'is_active' => true,
@@ -258,6 +321,24 @@ class FoodSponsorshipController extends Controller
         ]));
 
         return back()->with('status', 'On-call standby sponsor added to the donor pool.');
+    }
+
+    public function editStandby(Request $request, StandbyDonor $standbyDonor): View
+    {
+        return view('food.edit', [
+            'donor' => $standbyDonor,
+            'standby' => true,
+            'mealTypes' => StandbyDonor::PREFERRED_MEALS,
+            'month' => $this->resolveMonth($request)->format('Y-m'),
+        ]);
+    }
+
+    public function updateStandby(Request $request, StandbyDonor $standbyDonor): RedirectResponse
+    {
+        $standbyDonor->update($request->validate($this->standbyRules()));
+
+        return to_route('food.index', ['month' => $this->resolveMonth($request)->format('Y-m')])
+            ->with('status', 'Standby donor updated.');
     }
 
     public function toggleStandby(StandbyDonor $standbyDonor): RedirectResponse
@@ -278,7 +359,7 @@ class FoodSponsorshipController extends Controller
     {
         $validated = $request->validate([
             'sponsorship_date' => ['required', 'date'],
-            'meal_type' => ['required', 'in:' . implode(',', array_keys(FoodSponsorship::MEAL_TYPES))],
+            'meal_type' => ['required', 'in:'.implode(',', array_keys(FoodSponsorship::MEAL_TYPES))],
             'amount_rupees' => ['nullable', 'regex:/^\d+(?:\.\d{1,2})?$/'],
             'remarks' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -294,7 +375,7 @@ class FoodSponsorshipController extends Controller
                 'donor_email' => $standbyDonor->donor_email,
                 'occasion' => 'other',
                 'amount_paise' => Money::toPaise($validated['amount_rupees'] ?? '0'),
-                'remarks' => $validated['remarks'] ?? ($standbyDonor->notes ? 'On-call sponsor: ' . $standbyDonor->notes : 'Assigned from on-call standby pool.'),
+                'remarks' => $validated['remarks'] ?? ($standbyDonor->notes ? 'On-call sponsor: '.$standbyDonor->notes : 'Assigned from on-call standby pool.'),
                 'reminder_frequency' => 'none',
                 'next_reminder_date' => null,
                 'status' => 'confirmed',
@@ -308,7 +389,7 @@ class FoodSponsorshipController extends Controller
             ]);
         });
 
-        return back()->with('status', "Assigned {$standbyDonor->donor_name} to " . Carbon::parse($date)->format('d M Y') . '.');
+        return back()->with('status', "Assigned {$standbyDonor->donor_name} to ".Carbon::parse($date)->format('d M Y').'.');
     }
 
     public function destroyStandby(StandbyDonor $standbyDonor): RedirectResponse
@@ -333,7 +414,7 @@ class FoodSponsorshipController extends Controller
             'notes' => $validated['notes'] ?? $reminder->notes,
         ]);
 
-        return back()->with('status', 'Reminder marked as ' . $validated['status'] . '.');
+        return back()->with('status', 'Reminder marked as '.$validated['status'].'.');
     }
 
     public function generateRemindersNow(ReminderService $reminderService): RedirectResponse
@@ -345,7 +426,9 @@ class FoodSponsorshipController extends Controller
 
     public function exportExcel(Request $request, ReminderService $reminderService): StreamedResponse
     {
-        $reminderService->ensureDailyCheckRan();
+        if ($request->user()->can('manage-food')) {
+            $reminderService->ensureDailyCheckRan();
+        }
 
         $currentMonth = $this->resolveMonth($request);
 
@@ -368,14 +451,14 @@ class FoodSponsorshipController extends Controller
             ->get();
 
         $totalPaise = (int) $sponsorships->where('status', '!=', 'cancelled')->sum('amount_paise');
-        $filename = 'kanivu-food-sponsorships-' . $currentMonth->format('Y-m') . '.csv';
+        $filename = 'kanivu-food-sponsorships-'.$currentMonth->format('Y-m').'.csv';
 
         return response()->streamDownload(function () use ($sponsorships, $pendingReminders, $standbyDonors, $totalPaise, $currentMonth): void {
             $handle = fopen('php://output', 'w');
             // UTF-8 BOM for Microsoft Excel compatibility (preserves Malayalam script)
             fwrite($handle, "\xEF\xBB\xBF");
 
-            fputcsv($handle, ['KANIVU Charitable Trust Kunnamkulam - Food Sponsorships (' . $currentMonth->format('F Y') . ')']);
+            fputcsv($handle, ['KANIVU Charitable Trust Kunnamkulam - Food Sponsorships ('.$currentMonth->format('F Y').')']);
             fputcsv($handle, []);
             fputcsv($handle, [
                 'Date',
@@ -483,7 +566,9 @@ class FoodSponsorshipController extends Controller
 
     public function printReport(Request $request, ReminderService $reminderService): View
     {
-        $reminderService->ensureDailyCheckRan();
+        if ($request->user()->can('manage-food')) {
+            $reminderService->ensureDailyCheckRan();
+        }
 
         $currentMonth = $this->resolveMonth($request);
 
@@ -518,10 +603,58 @@ class FoodSponsorshipController extends Controller
         ]);
     }
 
+    /** @return array<string, list<string>> */
+    private function donorRules(): array
+    {
+        return [
+            'donor_name' => ['required', 'string', 'max:150'],
+            'donor_phone' => ['required', 'string', 'max:25'],
+            'donor_email' => ['nullable', 'email', 'max:160'],
+        ];
+    }
+
+    /** @return array<string, list<string>> */
+    private function standbyRules(): array
+    {
+        return [
+            ...$this->donorRules(),
+            'preferred_meal' => ['required', 'in:'.implode(',', array_keys(StandbyDonor::PREFERRED_MEALS))],
+            'notes' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    /** @return array<string, list<string>> */
+    private function sponsorshipRules(): array
+    {
+        return [
+            ...$this->donorRules(),
+            'sponsorship_date' => ['required', 'date_format:Y-m-d'],
+            'meal_type' => ['required', 'in:'.implode(',', array_keys(FoodSponsorship::MEAL_TYPES))],
+            'occasion' => ['required', 'in:'.implode(',', array_keys(FoodSponsorship::OCCASIONS))],
+            'occasion_person_name' => ['nullable', 'string', 'max:150'],
+            'amount_rupees' => ['nullable', 'regex:/^\d{1,16}(?:\.\d{1,2})?$/'],
+            'remarks' => ['nullable', 'string', 'max:1000'],
+            'reminder_frequency' => ['required', 'in:'.implode(',', array_keys(FoodSponsorship::REMINDER_FREQUENCIES))],
+            'next_reminder_date' => ['nullable', 'date'],
+        ];
+    }
+
+    private function nextReminderDate(Carbon $date, string $frequency, ?string $nextDate): ?string
+    {
+        if ($frequency === 'none') {
+            return null;
+        }
+
+        return $nextDate
+            ? Carbon::parse($nextDate)->toDateString()
+            : FoodSponsorship::calculateNextDate($date, $frequency)?->toDateString();
+    }
+
     /**
-     * @return array<int, Carbon>
+     * @param  list<string>  $repeatWeekdays
+     * @return list<Carbon>
      */
-    private function resolveBookingDates(string $bookingType, Carbon $startDate, Carbon $endDate, ?string $repeatWeekday): array
+    private function resolveBookingDates(string $bookingType, Carbon $startDate, Carbon $endDate, array $repeatWeekdays): array
     {
         if ($bookingType === 'single') {
             return [$startDate->copy()];
@@ -530,15 +663,13 @@ class FoodSponsorshipController extends Controller
         $dates = [];
         $cursor = $startDate->copy();
         while ($cursor->lte($endDate)) {
-            if ($bookingType === 'range') {
-                $dates[] = $cursor->copy();
-            } elseif ($bookingType === 'weekly_pattern' && strtolower($cursor->format('D')) === strtolower((string) $repeatWeekday)) {
+            if ($bookingType === 'range' || in_array(strtolower($cursor->format('D')), $repeatWeekdays, true)) {
                 $dates[] = $cursor->copy();
             }
             $cursor->addDay();
 
             // Hard safety ceiling so invalid long ranges cannot loop excessively
-            if (count($dates) > 180) {
+            if (count($dates) > FoodSponsorship::MAX_BOOKINGS) {
                 break;
             }
         }
@@ -550,20 +681,21 @@ class FoodSponsorshipController extends Controller
     {
         $monthParam = (string) $request->query('month', now()->format('Y-m'));
         try {
-            return Carbon::createFromFormat('Y-m', $monthParam)->startOfMonth();
+            return Carbon::createFromFormat('!Y-m', $monthParam)->startOfMonth();
         } catch (\Throwable) {
             return now()->startOfMonth();
         }
     }
 
-    private function buildCalendarGrid(Carbon $monthStart, $sponsorships): array
+    /**
+     * @param  Collection<int, FoodSponsorship>  $sponsorships
+     * @return list<array{date: Carbon, inMonth: bool, isToday: bool, items: Collection<int, FoodSponsorship>}>
+     */
+    private function buildCalendarGrid(Carbon $monthStart, Carbon $gridStart, Carbon $gridEnd, Collection $sponsorships): array
     {
         $grouped = $sponsorships->where('status', '!=', 'cancelled')->groupBy(
-            fn (FoodSponsorship $s) => $s->sponsorship_date->toDateString()
+            fn (FoodSponsorship $booking): string => $booking->sponsorship_date->toDateString()
         );
-
-        $gridStart = $monthStart->copy()->startOfWeek(Carbon::SUNDAY);
-        $gridEnd = $monthStart->copy()->endOfMonth()->endOfWeek(Carbon::SATURDAY);
 
         $days = [];
         $cursor = $gridStart->copy();

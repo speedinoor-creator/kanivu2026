@@ -13,7 +13,7 @@ class LoginController extends Controller
     public function showLoginForm(Request $request): View|RedirectResponse
     {
         if (Auth::check()) {
-            return redirect()->intended(route('dashboard'));
+            return redirect()->intended(route($request->user()->portalRoute()));
         }
 
         $intendedUrl = $request->session()->get('url.intended');
@@ -46,7 +46,7 @@ class LoginController extends Controller
 
         $request->session()->regenerate();
 
-        return redirect()->intended(route('dashboard'));
+        return redirect()->intended(route($request->user()->portalRoute()));
     }
 
     public function logout(Request $request): RedirectResponse
@@ -58,4 +58,3 @@ class LoginController extends Controller
         return redirect()->route('public.home')->with('status', 'You have been signed out safely.');
     }
 }
-

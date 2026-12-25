@@ -1,4 +1,4 @@
-@extends('layouts.portal')
+@extends('layouts.portal', ['portalPage' => 'qr-meds'])
 
 @section('title', 'QR Live Medicine Board • KANIVU Trust')
 
@@ -11,15 +11,20 @@
             <p class="text-xs text-emerald-100">Current Time: <span class="font-bold">{{ $now->format('d M Y • h:i A') }} (IST)</span> • Highlighting doses within &plusmn;60 mins</p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <button @click="showAddMedicine = !showAddMedicine" type="button" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold">
-                + Add Medicine
-            </button>
-            <a href="{{ route('meds.index') }}" class="px-3.5 py-2 rounded-xl bg-white text-emerald-800 text-xs font-extrabold">
-                Residents &amp; Full Setup &rarr;
-            </a>
+            @can('manage-qr-meds')
+                <button @click="showAddMedicine = !showAddMedicine" type="button" class="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold">
+                    + Add Medicine
+                </button>
+            @endcan
+            @can('view-meds')
+                <a href="{{ route('meds.index') }}" class="px-3.5 py-2 rounded-xl bg-white text-emerald-800 text-xs font-extrabold">
+                    Residents &amp; Full Setup &rarr;
+                </a>
+            @endcan
         </div>
     </div>
 
+@can('manage-qr-meds')
     <!-- Quick Add Medicine Drawer on QR Portal -->
     <div x-show="showAddMedicine" x-transition
          x-data="{
@@ -36,7 +41,7 @@
          }"
          class="bg-white rounded-2xl border border-emerald-200 p-5">
         <h2 class="font-extrabold text-slate-900 mb-3">Add New Medicine Schedule</h2>
-        <form method="POST" action="{{ route('meds.schedules.store') }}" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <form method="POST" action="{{ route('qr.meds.schedules.store') }}" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             @csrf
             <div>
                 <label class="block text-xs font-bold text-slate-600 mb-1">Resident *</label>
@@ -122,6 +127,7 @@
             </div>
         </form>
     </div>
+@endcan
 
     <!-- DUE AROUND NOW SECTION -->
     <div class="space-y-3">
@@ -155,22 +161,24 @@
                         <p class="text-xs text-slate-600">{{ $sched->instructions }}</p>
                     @endif
                 </div>
-                <div class="flex sm:flex-col gap-2 shrink-0">
-                    <form method="POST" action="{{ route('meds.schedules.log', $sched) }}">
-                        @csrf
-                        <input type="hidden" name="status" value="given">
-                        <button type="submit" class="w-full px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">
-                            &#10003; Mark Given
-                        </button>
-                    </form>
-                    <form method="POST" action="{{ route('meds.schedules.log', $sched) }}">
-                        @csrf
-                        <input type="hidden" name="status" value="skipped">
-                        <button type="submit" class="w-full px-5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold">
-                            Skip Dose
-                        </button>
-                    </form>
-                </div>
+                @can('manage-qr-meds')
+                    <div class="flex sm:flex-col gap-2 shrink-0">
+                        <form method="POST" action="{{ route('qr.meds.schedules.log', $sched) }}">
+                            @csrf
+                            <input type="hidden" name="status" value="given">
+                            <button type="submit" class="w-full px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">
+                                &#10003; Mark Given
+                            </button>
+                        </form>
+                        <form method="POST" action="{{ route('qr.meds.schedules.log', $sched) }}">
+                            @csrf
+                            <input type="hidden" name="status" value="skipped">
+                            <button type="submit" class="w-full px-5 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold">
+                                Skip Dose
+                            </button>
+                        </form>
+                    </div>
+                @endcan
             </div>
         @empty
             <div class="bg-white rounded-2xl border border-slate-200 p-5 text-sm text-slate-500">
@@ -209,22 +217,24 @@
                         @endif
                     </div>
 
-                    <div class="flex items-center gap-2 shrink-0">
-                        <form method="POST" action="{{ route('meds.schedules.log', $sched) }}">
-                            @csrf
-                            <input type="hidden" name="status" value="given">
-                            <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold {{ $log?->status === 'given' ? 'bg-emerald-700 text-white' : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100' }}">
-                                Given
-                            </button>
-                        </form>
-                        <form method="POST" action="{{ route('meds.schedules.log', $sched) }}">
-                            @csrf
-                            <input type="hidden" name="status" value="skipped">
-                            <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold {{ $log?->status === 'skipped' ? 'bg-rose-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' }}">
-                                Skipped
-                            </button>
-                        </form>
-                    </div>
+                    @can('manage-qr-meds')
+                        <div class="flex items-center gap-2 shrink-0">
+                            <form method="POST" action="{{ route('qr.meds.schedules.log', $sched) }}">
+                                @csrf
+                                <input type="hidden" name="status" value="given">
+                                <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold {{ $log?->status === 'given' ? 'bg-emerald-700 text-white' : 'bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100' }}">
+                                    Given
+                                </button>
+                            </form>
+                            <form method="POST" action="{{ route('qr.meds.schedules.log', $sched) }}">
+                                @csrf
+                                <input type="hidden" name="status" value="skipped">
+                                <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-bold {{ $log?->status === 'skipped' ? 'bg-rose-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' }}">
+                                    Skipped
+                                </button>
+                            </form>
+                        </div>
+                    @endcan
                 </div>
             @empty
                 <div class="p-6 text-center text-sm text-slate-500">No active medicine schedules configured for today.</div>

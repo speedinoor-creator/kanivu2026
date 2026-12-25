@@ -30,6 +30,74 @@ html {
     font-family: var(--font-display);
 }
 
+html.page-loading::before,
+html:has(:is(button, a)[aria-busy="true"])::before {
+    content: "";
+    position: fixed;
+    z-index: 9999;
+    inset: 0 0 auto;
+    height: 3px;
+    pointer-events: none;
+    background: linear-gradient(90deg, var(--color-kanivu-700), var(--color-coral-500), var(--color-kanivu-700)) 0 0 / 200% 100%;
+}
+
+:is(button:enabled, a[href]):active {
+    filter: brightness(0.9);
+}
+
+@layer components {
+    :is(button, a)[aria-busy="true"] {
+        position: relative;
+    }
+}
+
+:is(button, a)[aria-busy="true"] {
+    cursor: progress;
+}
+
+:is(button, a)[aria-busy="true"]:not(:has(.loading-label)) {
+    color: transparent;
+    text-decoration: none;
+}
+
+:is(button, a)[aria-busy="true"]:not(:has(.loading-label)) > * {
+    opacity: 0;
+}
+
+:is(button, a)[aria-busy="true"]:not(:has(.loading-label))::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 1rem;
+    height: 1rem;
+    background: transparent;
+    transition: none;
+    border: 3px solid white;
+    border-top-color: var(--color-kanivu-700);
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px var(--color-kanivu-400);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html.page-loading::before,
+    html:has(:is(button, a)[aria-busy="true"])::before {
+        animation: page-progress 1s ease-in-out infinite alternate;
+    }
+
+    :is(button, a)[aria-busy="true"]::after {
+        animation: action-spin 700ms linear infinite;
+    }
+}
+
+@keyframes action-spin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes page-progress {
+    to { background-position: 100% 0; }
+}
+
 /* Scroll reveal animations (progressive enhancement via .js-scroll-ready) */
 .js-scroll-ready [data-animate] {
     opacity: 0;

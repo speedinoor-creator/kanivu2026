@@ -3,7 +3,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h2 class="text-xl font-extrabold text-slate-900">Home page</h2>
-                <p class="mt-1 text-sm text-slate-500">Choose a section, edit its content and save to publish your changes.</p>
+                <p class="mt-1 text-sm text-slate-500">Choose a section to see its content.</p>
             </div>
             <a href="{{ route('public.home') }}" target="_blank" rel="noopener" class="rounded-xl border border-kanivu-200 bg-white px-4 py-2.5 text-sm font-bold text-kanivu-700">View home page ↗</a>
         </div>
@@ -29,19 +29,23 @@
             </nav>
             <div class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
                 @foreach ($sections as $id => $section)
-                    <form x-show="current === '{{ $id }}'" x-data="homeSection" method="POST" enctype="multipart/form-data"
-                          action="{{ route('admin.cms.home.update', $id) }}" @submit.prevent="saveSection($el)" @input="markDirty()"
-                          @beforeunload.window="if (dirty) $event.preventDefault()" class="space-y-5">
-                        @csrf @method('PATCH')
+                    @can('manage-cms')
+                        <form x-show="current === '{{ $id }}'" x-data="homeSection" method="POST" enctype="multipart/form-data"
+                              action="{{ route('admin.cms.home.update', $id) }}" @submit.prevent="saveSection($el)" @input="markDirty()"
+                              @beforeunload.window="if (dirty) $event.preventDefault()" class="space-y-5">
+                            @csrf @method('PATCH')
+                    @else
+                        <fieldset disabled x-show="current === '{{ $id }}'" class="min-w-0 space-y-5">
+                    @endcan
                         <h3 class="text-lg font-extrabold text-slate-900">{{ $section['label'] }}</h3>
                         @if (in_array($id, ['header', 'footer', 'footer_links']))
                             <p class="text-sm text-slate-600">These settings apply to every public page.</p>
                         @elseif ($id === 'spotlight')
                             <p class="text-sm text-slate-600">The default photo comes from the featured gallery. Meal bookings come from Food &amp; Reminders.</p>
                         @elseif (in_array($id, ['giving', 'updates']))
-                            <p class="text-sm text-slate-600">Manage individual news items in <button type="button" @click="selectTab('announcements')" class="cursor-pointer font-bold text-kanivu-700 underline">Announcements</button>.</p>
+                            <p class="text-sm text-slate-600">View individual news items in <button type="button" @click="selectTab('announcements')" class="cursor-pointer font-bold text-kanivu-700 underline">Announcements</button>.</p>
                         @endif
-                        <fieldset :disabled="saving" class="grid min-w-0 gap-4 sm:grid-cols-2">
+                        <fieldset @can('manage-cms') :disabled="saving" @endcan class="grid min-w-0 gap-4 sm:grid-cols-2">
                             @foreach ($section['fields'] as $field => $default)
                                 @php
                                     $value = $home[$id][$field];
@@ -56,10 +60,12 @@
                                         <p class="mb-2 text-xs font-bold text-slate-700">{{ $label }}</p>
                                         <img src="{{ $value ? asset($value) : $original }}" data-original="{{ $original }}" data-key="{{ $field }}" alt="{{ $label }}"
                                              loading="lazy" class="h-48 w-full rounded-lg bg-slate-200 object-contain">
-                                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-                                            <button type="button" @click="editImage($el.parentElement.previousElementSibling)" class="cursor-pointer rounded-lg bg-kanivu-700 px-4 py-2.5 text-white hover:bg-kanivu-900">Change or crop image</button>
-                                            <button type="button" @click="changeImage($el.parentElement.previousElementSibling, null)" class="cursor-pointer px-2 py-2 text-kanivu-700 hover:underline">Restore default</button>
-                                        </div>
+                                        @can('manage-cms')
+                                            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+                                                <button type="button" @click="editImage($el.parentElement.previousElementSibling)" class="cursor-pointer rounded-lg bg-kanivu-700 px-4 py-2.5 text-white hover:bg-kanivu-900">Change or crop image</button>
+                                                <button type="button" @click="changeImage($el.parentElement.previousElementSibling, null)" class="cursor-pointer px-2 py-2 text-kanivu-700 hover:underline">Restore default</button>
+                                            </div>
+                                        @endcan
                                     </div>
                                 @elseif (str_contains($field, 'description') || strlen($default) > 90)
                                     <label class="text-xs font-bold text-slate-700 sm:col-span-2">{{ $label }}
@@ -74,16 +80,26 @@
                                 @endif
                             @endforeach
                         </fieldset>
-                        <div class="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
-                            <p role="status" :class="error ? 'text-rose-700' : 'text-emerald-700'" class="text-sm font-semibold" x-text="error || status"></p>
-                            <span x-show="dirty && !error" class="text-xs font-medium text-slate-500">Unsaved changes</span>
-                            <button type="submit" :disabled="saving" x-text="saving ? 'Saving…' : 'Save section'" class="cursor-pointer rounded-xl bg-kanivu-700 px-5 py-3 text-sm font-bold text-white disabled:opacity-50"></button>
-                        </div>
-                    </form>
+                        @can('manage-cms')
+                            <div class="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-4">
+                                <p role="status" :class="error ? 'text-rose-700' : 'text-emerald-700'" class="text-sm font-semibold" x-text="error || status"></p>
+                                <span x-show="dirty && !error" class="text-xs font-medium text-slate-500">Unsaved changes</span>
+                                <button type="submit" :disabled="saving" x-text="saving ? 'Saving…' : 'Save section'" class="cursor-pointer rounded-xl bg-kanivu-700 px-5 py-3 text-sm font-bold text-white disabled:opacity-50"></button>
+                            </div>
+                        @endcan
+                    @can('manage-cms')
+                        </form>
+                    @else
+                        </fieldset>
+                    @endcan
                 @endforeach
 
-                <form x-show="current === 'general'" method="POST" action="{{ route('admin.cms.pages.update', $page) }}" class="space-y-4">
-                    @csrf @method('PUT')
+                @can('manage-cms')
+                    <form x-show="current === 'general'" method="POST" action="{{ route('admin.cms.pages.update', $page) }}" class="space-y-4">
+                        @csrf @method('PUT')
+                @else
+                    <fieldset disabled x-show="current === 'general'" class="min-w-0 space-y-5">
+                @endcan
                     <h3 class="text-lg font-extrabold text-slate-900">Page details &amp; main text</h3>
                     <label class="block text-xs font-bold text-slate-700">Browser title
                         <input name="title" value="{{ $page->title }}" maxlength="160" required class="mt-1.5 block w-full rounded-xl border border-slate-300 p-3 text-sm font-medium">
@@ -96,8 +112,14 @@
                     </label>
                     <input type="hidden" name="is_published" value="0">
                     <label class="flex items-center gap-2 text-sm font-bold text-slate-700"><input type="checkbox" name="is_published" value="1" @checked($page->is_published)>Published</label>
-                    <button class="rounded-xl bg-kanivu-700 px-5 py-3 text-sm font-bold text-white">Save Home Page</button>
-                </form>
+                    @can('manage-cms')
+                        <button class="rounded-xl bg-kanivu-700 px-5 py-3 text-sm font-bold text-white">Save Home Page</button>
+                    @endcan
+                @can('manage-cms')
+                    </form>
+                @else
+                    </fieldset>
+                @endcan
             </div>
         </div>
     </section>

@@ -1,0 +1,123 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Resident;
+use App\Models\User;
+use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Tests\TestCase;
+
+class ResidentDirectoryTest extends TestCase
+{
+    use LazilyRefreshDatabase;
+
+    private function signIn(): void
+    {
+        $this->actingAs(User::factory()->create([
+            'username' => 'caretaker', 'role' => 'caretaker', 'is_active' => true,
+        ]));
+    }
+
+    private function addResident(string $name, string $room): Resident
+    {
+        $this->post(route('meds.residents.store'), [
+            '_error_bag' => 'resident', 'full_name' => $name, 'room_number' => $room, 'gender' => 'female',
+        ])->assertSessionHasNoErrors()->assertRedirect(route('meds.index', ['sort' => 'newest']));
+
+        return Resident::where('full_name', $name)->firstOrFail();
+    }
+
+    public function test_directory_pages_and_search_do_not_limit_the_schedule_options(): void
+    {
+        $this->signIn();
+        foreach (range(1, 11) as $number) {
+            $this->addResident(sprintf('Resident %02d', $number), 'East');
+        }
+        $inactive = $this->addResident('Inactive resident', 'West');
+        $this->patch(route('meds.residents.toggle', $inactive))->assertRedirect();
+
+        $this->get('/admin/meds')->assertOk()->assertSee('12')->assertSee('<dialog id="add-resident"', false)
+            ->assertSee('<dialog id="add-schedule"', false);
+        $response = $this->get('/admin/meds?search=East&sort=name_desc&page=2')->assertOk();
+        $page = $response->viewData('residents');
+        $this->assertSame(11, $page->total());
+        $this->assertSame(['Resident 01'], $page->pluck('full_name')->all());
+        $this->assertStringContainsString('search=East', $page->previousPageUrl());
+        $this->assertStringContainsString('sort=name_desc', $page->previousPageUrl());
+        $this->assertStringEndsWith('#residents', $page->previousPageUrl());
+        $response->assertSee('Resident 11 (East)')->assertDontSee('Inactive resident (West)');
+
+        $this->get('/admin/meds?status=inactive')->assertOk()->assertSee('Reactivate');
+        $matches = $this->get('/admin/meds?search=Resident+04&status=active')->assertOk()->viewData('residents');
+        $this->assertSame(['Resident 04'], $matches->pluck('full_name')->all());
+        $this->get('/admin/meds?search=missing')->assertOk()->assertSee('No residents found');
+    }
+
+    public function test_a_new_schedule_is_shown_under_the_selected_resident(): void
+    {
+        $this->signIn();
+        $resident = $this->addResident('Sample resident', 'East');
+        $this->post(route('meds.schedules.store'), [
+            '_error_bag' => 'schedule', 'resident_id' => $resident->id, 'medicine_name' => 'Test item',
+            'dosage' => 'Test dose', 'meal_relation' => 'after_food', 'administration_times' => ['08:00', '18:30'],
+            'start_date' => '2026-01-01', 'frequency' => 'weekly', 'days_of_week' => ['mon', 'fri'],
+        ])->assertSessionHasNoErrors()->assertSessionHas('open_resident', $resident->id)->assertRedirect();
+
+        $this->assertCount(2, $resident->medicineSchedules);
+        $this->get(route('meds.index'))->assertOk()->assertSee('<details class="group" open', false)
+            ->assertSee('2 schedules')->assertSee('Test item')->assertSee('Test dose');
+    }
+
+    public function test_dose_corrections_reuse_the_daily_log_and_repeated_clicks_preserve_the_time(): void
+    {
+        $this->travelTo(today()->setTime(9, 0));
+        $this->signIn();
+        $resident = $this->addResident('Sample resident', 'East');
+        $this->post(route('meds.schedules.store'), [
+            'resident_id' => $resident->id, 'medicine_name' => 'Test item', 'dosage' => 'Test dose',
+            'meal_relation' => 'after_food', 'administration_times' => ['09:00'], 'start_date' => today()->toDateString(),
+        ])->assertSessionHasNoErrors();
+
+        $schedule = $resident->medicineSchedules()->sole();
+        $qrLog = route('qr.meds.schedules.log', $schedule);
+        $this->from(route('qr.meds'))->post($qrLog, ['status' => 'given'])->assertRedirect(route('qr.meds'));
+        $log = $schedule->logs()->sole();
+        $this->assertSame('given', $log->status);
+
+        $this->travel(5)->minutes();
+        $this->post($qrLog, ['status' => 'given'])->assertRedirect();
+        $this->assertTrue($log->administered_at->equalTo($log->fresh()->administered_at));
+
+        $this->post($qrLog, ['status' => 'skipped'])->assertRedirect();
+        $this->assertSame('skipped', $log->refresh()->status);
+        $this->get(route('qr.meds'))->assertOk()->assertSee('SKIPPED at 09:05 AM');
+
+        $this->post(route('meds.schedules.log', $schedule), ['status' => 'given'])->assertRedirect();
+        $this->assertSame('given', $log->refresh()->status);
+        $this->assertSame(1, $schedule->logs()->count());
+
+        $this->travel(1)->day();
+        $this->post($qrLog, ['status' => 'skipped'])->assertRedirect();
+        $this->assertSame('skipped', $schedule->logs()->forDate(today()->toDateString())->sole()->status);
+        $this->assertSame('given', $log->refresh()->status);
+    }
+
+    public function test_validation_reopens_the_correct_dialog_with_entered_values(): void
+    {
+        $this->signIn();
+        $this->from(route('meds.index'))->post(route('meds.residents.store'), [
+            '_error_bag' => 'resident', 'full_name' => 'Keep this name', 'gender' => 'female', 'age' => 150,
+        ])->assertSessionHasErrorsIn('resident', 'age');
+        $this->withCookie(session()->getName(), session()->getId())->get(route('meds.index'))->assertOk()->assertSee('value="Keep this name"', false)
+            ->assertSeeInOrder(['id="add-resident"', 'x-init="$nextTick(() => $el.showModal())"', 'id="add-schedule"'], false);
+        $this->assertDatabaseCount('residents', 0);
+
+        $resident = $this->addResident('Example resident', 'North');
+        $this->from(route('meds.index'))->post(route('meds.schedules.store'), [
+            '_error_bag' => 'schedule', 'resident_id' => $resident->id, 'medicine_name' => 'Keep this item',
+        ])->assertSessionHasErrorsIn('schedule', 'dosage');
+        $this->withCookie(session()->getName(), session()->getId())->get(route('meds.index'))->assertOk()
+            ->assertSeeInOrder(['id="add-schedule"', 'x-init="$nextTick(() => $el.showModal())"', 'value="Keep this item"'], false);
+        $this->assertDatabaseCount('medicine_schedules', 0);
+    }
+}

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\PortalRole;
 use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -17,9 +18,10 @@ class UserRolesRequest extends FormRequest
     /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
+        $roles = [...array_keys(User::ROLES), ...PortalRole::pluck('id')];
         $rules = [
-            'roles' => ['bail', 'required', 'array', 'list', 'max:'.count(User::ROLES)],
-            'roles.*' => ['bail', 'required', 'string', 'distinct', Rule::in(array_keys(User::ROLES))],
+            'roles' => ['bail', 'required', 'array', 'list', 'max:'.count($roles)],
+            'roles.*' => ['bail', 'required', 'string', 'distinct', Rule::in($roles)],
         ];
 
         if ($this->user()->is($this->route('user'))) {

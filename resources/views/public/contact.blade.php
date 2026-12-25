@@ -4,14 +4,14 @@
 @section('meta_description', $page->meta_description)
 
 @section('content')
-<section class="bg-[#3A3837] text-white py-16">
+<section class="bg-gradient-to-br from-[#303b43] to-[#443840] text-white py-16">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         @if ($page->hero_badge)
             <span class="inline-block px-3 py-1 bg-coral-500 text-white text-[11px] font-bold uppercase tracking-widest rounded-[2px] mb-4">
                 {{ $page->hero_badge }}
             </span>
         @endif
-        <h1 class="font-display text-4xl sm:text-6xl font-bold uppercase tracking-tight">{{ $page->title }}</h1>
+        <h1 class="font-display text-[clamp(1.9rem,8vw,3.75rem)] font-bold uppercase tracking-tight leading-tight [overflow-wrap:anywhere]">{{ $page->title }}</h1>
         <p class="text-white/80 mt-3 max-w-2xl text-sm sm:text-base">{{ $page->subtitle }}</p>
     </div>
 </section>
@@ -27,6 +27,15 @@
                 <p><span class="font-bold">Phone:</span> {{ $page->extra_data['phone'] ?? '+91 94470 11001' }}</p>
                 <p><span class="font-bold">Email:</span> {{ $page->extra_data['email'] ?? 'care@kanivutrust.org' }}</p>
             </div>
+            @php
+                $primaryPhone = trim(explode('/', $page->extra_data['phone'] ?? '+91 94470 11001')[0]);
+                $phoneNumber = preg_replace('/[^+0-9]/', '', $primaryPhone);
+            @endphp
+            @if ($phoneNumber)
+                <a href="tel:{{ $phoneNumber }}" class="inline-flex items-center justify-center bg-coral-500 px-5 py-3 text-sm font-bold text-white hover:bg-coral-600">
+                    Call {{ $primaryPhone }}
+                </a>
+            @endif
         </div>
 
         <div class="bg-lavender-100 p-7 space-y-3">

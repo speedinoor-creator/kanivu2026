@@ -3,9 +3,21 @@
 @section('title', 'Users & Role Access • KANIVU Trust')
 
 @section('content')
+<header class="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
+    <div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Users &amp; Roles</h1>
+        <p class="mt-1 text-sm text-slate-600">Create roles with page permissions, then assign them to your team.</p>
+    </div>
+    <a href="{{ route('admin.roles.index') }}" class="inline-flex items-center gap-2 rounded-xl bg-kanivu-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-kanivu-900">
+        <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="m12 3 8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6l8-3Zm-3 9 2 2 4-4"/>
+        </svg>
+        Manage Roles
+    </a>
+</header>
 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
     <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 h-fit">
-        <h1 class="text-lg font-extrabold text-slate-900 mb-3">{{ $editing ? 'Edit Roles' : 'Add User' }}</h1>
+        <h2 class="text-lg font-extrabold text-slate-900 mb-3">{{ $editing ? 'Edit Roles' : 'Add User' }}</h2>
         <form method="POST" action="{{ $editing ? route('admin.users.update', $editing) : route('admin.users.store') }}" class="space-y-4">
             @csrf
             @if ($editing)
@@ -30,20 +42,28 @@
 
             <fieldset>
                 <legend class="text-sm font-bold text-slate-900">Assign Roles *</legend>
-                <p class="mt-1 mb-3 text-xs text-slate-600">Select one or more roles. Administrator grants full access.</p>
+                <p class="mt-1 mb-3 text-xs text-slate-600">The highest access from any selected role applies on each page. Administrator grants full access to everything.</p>
                 <div class="space-y-2">
                     @foreach ($roles as $key => $label)
                         @php
                             $locked = $editing?->is(auth()->user()) && $key === \App\Models\User::ROLE_ADMIN;
                             $selected = in_array($key, (array) old('roles', $editing?->roleKeys() ?? []), true);
                         @endphp
-                        <label class="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold has-checked:bg-kanivu-50 has-checked:border-kanivu-400">
+                        <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-semibold has-checked:bg-kanivu-50 has-checked:border-kanivu-400">
                             @if ($locked)
                                 <input type="hidden" name="roles[]" value="{{ $key }}">
                             @endif
                             <input type="checkbox" name="roles[]" value="{{ $key }}" @checked($locked || $selected) @disabled($locked)
-                                   class="size-4 accent-kanivu-700">
-                            {{ $label }}
+                                   class="mt-0.5 size-4 shrink-0 accent-kanivu-700">
+                            <span class="min-w-0 wrap-anywhere">
+                                {{ $label }}
+                                @foreach ($access[$key] as $level => $pages)
+                                    <span class="mt-1 block text-xs leading-relaxed font-medium text-slate-600">
+                                        <strong class="{{ $level === 'full' ? 'text-emerald-700' : 'text-kanivu-700' }}">{{ $level === 'full' ? 'Full access' : 'Read only' }}</strong>
+                                        &middot; {{ implode(', ', $pages) }}
+                                    </span>
+                                @endforeach
+                            </span>
                         </label>
                     @endforeach
                 </div>
@@ -84,7 +104,7 @@
                             <td class="col-span-2 px-4 py-1 @xl:py-3">
                                 <div class="flex flex-wrap gap-1">
                                     @foreach ($u->roleKeys() as $role)
-                                        <span class="whitespace-nowrap px-2.5 py-1 rounded-full text-xs font-bold bg-kanivu-100 text-kanivu-900">{{ $roles[$role] ?? ucfirst($role) }}</span>
+                                        <span class="wrap-anywhere px-2.5 py-1 rounded-full text-xs font-bold bg-kanivu-100 text-kanivu-900">{{ $roles[$role] ?? ucfirst($role) }}</span>
                                     @endforeach
                                 </div>
                             </td>

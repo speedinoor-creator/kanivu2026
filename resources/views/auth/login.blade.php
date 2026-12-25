@@ -44,8 +44,12 @@
                 Keep me signed in on this trusted device
             </label>
 
-            <button type="submit" class="w-full py-3 rounded-xl bg-kanivu-700 hover:bg-kanivu-900 text-white font-bold text-sm shadow-xs transition">
-                Sign In to Portal
+            <button type="submit" aria-live="polite" class="group w-full cursor-pointer rounded-xl bg-kanivu-700 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-kanivu-900">
+                <span class="group-aria-busy:hidden">Sign In to Portal</span>
+                <span class="loading-label hidden items-center justify-center gap-2 group-aria-busy:flex">
+                    <span aria-hidden="true" class="size-4 rounded-full border-2 border-white/40 border-t-white motion-safe:animate-spin"></span>
+                    Signing in…
+                </span>
             </button>
         </form>
 

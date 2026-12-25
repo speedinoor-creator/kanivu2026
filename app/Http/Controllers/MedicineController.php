@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\MedicineLog;
 use App\Models\MedicineSchedule;
 use App\Models\Resident;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,16 +20,50 @@ class MedicineController extends Controller
         return view('meds.qr-portal', $data);
     }
 
-    public function index(): View
+    public function index(Request $request): View
     {
-        $data = $this->buildDailyMedicineBoard();
-        $data['residents'] = Resident::query()
-            ->with(['medicineSchedules' => fn ($q) => $q->orderBy('administration_time')])
-            ->orderByDesc('is_active')
-            ->orderBy('full_name')
-            ->get();
+        $search = is_string($request->query('search')) ? trim($request->query('search')) : '';
+        $query = Resident::query()->with([
+            'medicineSchedules' => fn (HasMany $schedules): HasMany => $schedules->orderBy('administration_time'),
+        ]);
+        if ($search !== '') {
+            $query->whereAny(['full_name', 'room_number'], 'like', "%{$search}%");
+        }
+        $status = $request->query('status');
+        if (in_array($status, ['active', 'inactive'], true)) {
+            $query->where('is_active', $status === 'active');
+        }
 
-        return view('meds.index', $data);
+        [$column, $direction] = match ($request->query('sort')) {
+            'name_desc' => ['full_name', 'desc'],
+            'room' => ['room_number', 'asc'],
+            'age' => ['age', 'desc'],
+            'newest' => ['id', 'desc'],
+            default => ['full_name', 'asc'],
+        };
+
+        $residents = $query->orderBy($column, $direction)
+            ->orderBy('id')
+            ->paginate(10)
+            ->withQueryString()
+            ->fragment('residents');
+        $now = now();
+
+        return view('meds.index', [
+            'residents' => $residents,
+            'search' => $search,
+            'now' => $now,
+            'todayLogs' => MedicineLog::forDate($now->toDateString())
+                ->whereIn('resident_id', $residents->getCollection()->modelKeys())
+                ->get()->keyBy('medicine_schedule_id'),
+            'activeResidents' => $request->user()->can('manage-meds')
+                ? Resident::active()->orderBy('full_name')->get(['id', 'full_name', 'room_number'])
+                : collect(),
+            'genders' => Resident::GENDERS,
+            'mealRelations' => MedicineSchedule::MEAL_RELATIONS,
+            'frequencies' => MedicineSchedule::FREQUENCIES,
+            'weekdays' => MedicineSchedule::WEEKDAYS,
+        ]);
     }
 
     public function storeResident(Request $request): RedirectResponse
@@ -36,16 +71,18 @@ class MedicineController extends Controller
         $validated = $request->validate([
             'full_name' => ['required', 'string', 'max:150'],
             'age' => ['nullable', 'integer', 'min:1', 'max:120'],
-            'gender' => ['required', 'in:' . implode(',', array_keys(Resident::GENDERS))],
+            'gender' => ['required', 'in:'.implode(',', array_keys(Resident::GENDERS))],
             'room_number' => ['nullable', 'string', 'max:30'],
             'health_conditions' => ['nullable', 'string', 'max:1000'],
             'allergies' => ['nullable', 'string', 'max:500'],
             'emergency_contact' => ['nullable', 'string', 'max:120'],
         ]);
 
-        Resident::create(array_merge($validated, ['is_active' => true]));
+        $resident = Resident::create(array_merge($validated, ['is_active' => true]));
 
-        return back()->with('status', 'Resident profile added.');
+        return to_route('meds.index', ['sort' => 'newest'])
+            ->with('open_resident', $resident->id)
+            ->with('status', 'Resident profile added.');
     }
 
     public function toggleResident(Resident $resident): RedirectResponse
@@ -67,7 +104,7 @@ class MedicineController extends Controller
             'administration_time' => ['nullable', 'date_format:H:i', 'required_without:administration_times'],
             'administration_times' => ['nullable', 'array', 'min:1', 'max:8', 'required_without:administration_time'],
             'administration_times.*' => ['required', 'date_format:H:i'],
-            'meal_relation' => ['required', 'in:' . implode(',', array_keys(MedicineSchedule::MEAL_RELATIONS))],
+            'meal_relation' => ['required', 'in:'.implode(',', array_keys(MedicineSchedule::MEAL_RELATIONS))],
             'frequency' => ['nullable', "in:{$frequencyKeys}"],
             'days_of_week' => ['nullable', 'required_if:frequency,weekly', 'array', 'min:1'],
             'days_of_week.*' => ["in:{$weekdayKeys}"],
@@ -96,7 +133,7 @@ class MedicineController extends Controller
                     'resident_id' => $validated['resident_id'],
                     'medicine_name' => $validated['medicine_name'],
                     'dosage' => $validated['dosage'],
-                    'administration_time' => $time . ':00',
+                    'administration_time' => $time.':00',
                     'meal_relation' => $validated['meal_relation'],
                     'frequency' => $frequency,
                     'days_of_week' => $daysOfWeek,
@@ -113,7 +150,7 @@ class MedicineController extends Controller
         $slotCount = $times->count();
         $freqText = ucfirst($frequency);
 
-        return back()->with('status', sprintf(
+        return back()->with('open_resident', (int) $validated['resident_id'])->with('status', sprintf(
             '%s schedule saved for %s (%d time slot%s).',
             $freqText,
             $validated['medicine_name'],
@@ -131,7 +168,7 @@ class MedicineController extends Controller
             'medicine_name' => ['required', 'string', 'max:150'],
             'dosage' => ['required', 'string', 'max:80'],
             'administration_time' => ['required', 'date_format:H:i'],
-            'meal_relation' => ['required', 'in:' . implode(',', array_keys(MedicineSchedule::MEAL_RELATIONS))],
+            'meal_relation' => ['required', 'in:'.implode(',', array_keys(MedicineSchedule::MEAL_RELATIONS))],
             'frequency' => ['nullable', "in:{$frequencyKeys}"],
             'days_of_week' => ['nullable', 'required_if:frequency,weekly', 'array', 'min:1'],
             'days_of_week.*' => ["in:{$weekdayKeys}"],
@@ -146,7 +183,7 @@ class MedicineController extends Controller
         $schedule->update([
             'medicine_name' => $validated['medicine_name'],
             'dosage' => $validated['dosage'],
-            'administration_time' => $validated['administration_time'] . ':00',
+            'administration_time' => $validated['administration_time'].':00',
             'meal_relation' => $validated['meal_relation'],
             'frequency' => $frequency,
             'days_of_week' => $frequency === 'weekly'
@@ -167,7 +204,7 @@ class MedicineController extends Controller
     {
         $schedule->delete();
 
-        return back()->with('status', 'Medicine schedule removed.');
+        return back()->with('open_resident', $schedule->resident_id)->with('status', 'Medicine schedule removed.');
     }
 
     public function logDose(Request $request, MedicineSchedule $schedule): RedirectResponse
@@ -177,21 +214,24 @@ class MedicineController extends Controller
             'notes' => ['nullable', 'string', 'max:255'],
         ]);
 
-        MedicineLog::updateOrCreate(
-            [
-                'medicine_schedule_id' => $schedule->id,
-                'log_date' => today()->toDateString(),
-            ],
-            [
-                'resident_id' => $schedule->resident_id,
-                'status' => $validated['status'],
-                'administered_by' => $request->user()?->id,
-                'administered_at' => now(),
-                'notes' => $validated['notes'] ?? null,
-            ]
+        $now = now();
+        $logDate = $now->toDateString();
+        $dose = [
+            ...$validated,
+            'administered_by' => $request->user()->id,
+            'administered_at' => $now,
+        ];
+
+        $log = MedicineLog::forDate($logDate)->firstOrCreate(
+            ['medicine_schedule_id' => $schedule->id],
+            ['log_date' => $logDate, 'resident_id' => $schedule->resident_id, ...$dose],
         );
 
-        return back()->with('status', sprintf(
+        if (! $log->wasRecentlyCreated) {
+            $log->update($log->status === $validated['status'] ? $validated : $dose);
+        }
+
+        return back()->with('open_resident', $schedule->resident_id)->with('status', sprintf(
             '%s for %s marked as %s.',
             $schedule->medicine_name,
             $schedule->resident->full_name,
@@ -243,4 +283,3 @@ class MedicineController extends Controller
         ];
     }
 }
-

@@ -1,11 +1,16 @@
 import Alpine from 'alpinejs';
+import bookingSchedule from './booking-schedule';
 import galleryEditor from './gallery-editor';
 import homeSection from './home-section';
+import loadingActions from './loading-actions';
 
 window.Alpine = Alpine;
+Alpine.data('bookingSchedule', bookingSchedule);
 Alpine.data('galleryEditor', galleryEditor);
 Alpine.data('homeSection', homeSection);
 Alpine.start();
+
+loadingActions();
 
 // Progressive scroll-reveal animations + animated impact counters
 document.documentElement.classList.add('js-scroll-ready');

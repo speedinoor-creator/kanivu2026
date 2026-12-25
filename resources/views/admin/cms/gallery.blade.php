@@ -9,10 +9,12 @@
                 @endforeach
             </select>
         </div>
-        <button type="button" @click="openEditor()" class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-kanivu-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-kanivu-900">
-            <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
-            Upload Image
-        </button>
+        @can('manage-cms')
+            <button type="button" @click="openEditor()" class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-kanivu-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-kanivu-900">
+                <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+                Upload Image
+            </button>
+        @endcan
     </div>
 
     <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -48,16 +50,18 @@
                         <p class="line-clamp-2 text-sm leading-relaxed text-slate-500">{{ $item->caption }}</p>
                     @endif
                 </div>
-                <div class="mx-4 flex items-center justify-between border-t border-slate-100 py-3 text-xs font-bold">
-                    <button type="button" @click="openEditor(@js($photo))" aria-label="Edit {{ $item->title }}" class="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-kanivu-50 px-3 py-2 text-kanivu-700 hover:bg-kanivu-100">
-                        <svg class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linejoin="round" d="M4 16 17 3a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1 1-5Zm11-11 4 4"/></svg>
-                        Edit photo
-                    </button>
-                    <form method="POST" action="{{ route('admin.cms.gallery.destroy', $item) }}" onsubmit="return confirm('Remove this photo from the gallery?')">
-                        @csrf @method('DELETE')
-                        <button class="cursor-pointer rounded-lg px-2 py-2 text-rose-600 hover:bg-rose-50" aria-label="Remove {{ $item->title }}">Remove</button>
-                    </form>
-                </div>
+                @can('manage-cms')
+                    <div class="mx-4 flex items-center justify-between border-t border-slate-100 py-3 text-xs font-bold">
+                        <button type="button" @click="openEditor(@js($photo))" aria-label="Edit {{ $item->title }}" class="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-kanivu-50 px-3 py-2 text-kanivu-700 hover:bg-kanivu-100">
+                            <svg class="size-4" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linejoin="round" d="M4 16 17 3a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1 1-5Zm11-11 4 4"/></svg>
+                            Edit photo
+                        </button>
+                        <form method="POST" action="{{ route('admin.cms.gallery.destroy', $item) }}" onsubmit="return confirm('Remove this photo from the gallery?')">
+                            @csrf @method('DELETE')
+                            <button class="cursor-pointer rounded-lg px-2 py-2 text-rose-600 hover:bg-rose-50" aria-label="Remove {{ $item->title }}">Remove</button>
+                        </form>
+                    </div>
+                @endcan
             </article>
         @empty
             <div class="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">Upload your first photo to start the gallery.</div>
@@ -66,6 +70,7 @@
 
 </section>
 
+@can('manage-cms')
     <dialog x-ref="dialog" @close="clearImage()" @cancel="if (busy) $event.preventDefault()" aria-labelledby="gallery-heading"
             class="m-auto max-h-[94dvh] w-[min(960px,95vw)] overflow-y-auto rounded-2xl bg-white text-slate-900 shadow-xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-sm">
         <form x-ref="form" method="POST" enctype="multipart/form-data" data-create="{{ route('admin.cms.gallery.store') }}" @submit.prevent="save()">
@@ -164,3 +169,4 @@
             </div>
         </form>
     </dialog>
+@endcan

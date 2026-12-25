@@ -4,14 +4,14 @@
 @section('meta_description', $page->meta_description)
 
 @section('content')
-<section class="bg-[#3A3837] text-white py-16">
+<section class="bg-gradient-to-br from-[#393037] to-[#544239] text-white py-16">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         @if ($page->hero_badge)
             <span class="inline-block px-3 py-1 bg-coral-500 text-white text-[11px] font-bold uppercase tracking-widest rounded-[2px] mb-4">
                 {{ $page->hero_badge }}
             </span>
         @endif
-        <h1 class="font-display text-4xl sm:text-6xl font-bold uppercase tracking-tight">{{ $page->title }}</h1>
+        <h1 class="font-display text-[clamp(1.9rem,8vw,3.75rem)] font-bold uppercase tracking-tight leading-tight [overflow-wrap:anywhere]">{{ $page->title }}</h1>
         <p class="text-white/80 mt-3 max-w-2xl text-sm sm:text-base">{{ $page->subtitle }}</p>
     </div>
 </section>
@@ -57,14 +57,14 @@
     </div>
 
     <!-- Category Filter Bar -->
-    <div class="flex flex-wrap gap-2 pb-2 border-b border-slate-100">
+    <div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-3 sm:mx-0 sm:flex-wrap sm:px-0 border-b border-slate-100" aria-label="Filter gallery photos">
         <a href="{{ route('public.gallery') }}"
-           class="px-4 py-2 rounded-[2px] text-xs font-bold uppercase tracking-wider transition {{ !$category ? 'bg-coral-500 text-white shadow-xs' : 'bg-[#F5F5F5] text-slate-700 hover:bg-peach-50 hover:text-coral-600' }}">
+           class="shrink-0 whitespace-nowrap px-4 py-2 rounded-[2px] text-xs font-bold uppercase tracking-wider transition {{ !$category ? 'bg-coral-500 text-white shadow-xs' : 'bg-[#F5F5F5] text-slate-700 hover:bg-peach-50 hover:text-coral-600' }}">
             All Photos
         </a>
         @foreach ($categories as $key => $label)
             <a href="{{ route('public.gallery', ['category' => $key]) }}"
-               class="px-4 py-2 rounded-[2px] text-xs font-bold uppercase tracking-wider transition {{ $category === $key ? 'bg-coral-500 text-white shadow-xs' : 'bg-[#F5F5F5] text-slate-700 hover:bg-peach-50 hover:text-coral-600' }}">
+               class="shrink-0 whitespace-nowrap px-4 py-2 rounded-[2px] text-xs font-bold uppercase tracking-wider transition {{ $category === $key ? 'bg-coral-500 text-white shadow-xs' : 'bg-[#F5F5F5] text-slate-700 hover:bg-peach-50 hover:text-coral-600' }}">
                 {{ $label }}
             </a>
         @endforeach
