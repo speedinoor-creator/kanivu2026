@@ -71,6 +71,7 @@ Route::middleware(['auth', 'role'])->group(function (): void {
     Route::get('/admin/meds', [MedicineController::class, 'index'])->can('view-meds')->name('meds.index');
     Route::middleware('can:manage-meds')->group(function (): void {
         Route::post('/meds/residents', [MedicineController::class, 'storeResident'])->name('meds.residents.store');
+        Route::put('/meds/residents/{resident}', [MedicineController::class, 'updateResident'])->name('meds.residents.update');
         Route::patch('/meds/residents/{resident}/toggle', [MedicineController::class, 'toggleResident'])->name('meds.residents.toggle');
         Route::post('/meds/schedules', [MedicineController::class, 'storeSchedule'])->name('meds.schedules.store');
         Route::put('/meds/schedules/{schedule}', [MedicineController::class, 'updateSchedule'])->name('meds.schedules.update');

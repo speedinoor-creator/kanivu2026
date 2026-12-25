@@ -3,7 +3,53 @@
 @section('title', 'Medicine Management & Residents • KANIVU Trust')
 
 @section('content')
-<div class="space-y-5" x-data>
+@php
+    $residentFormDefaults = [
+        'id' => null,
+        'photo_url' => null,
+        'application_number' => '',
+        'full_name' => '',
+        'name_ml' => '',
+        'age' => '',
+        'gender' => 'female',
+        'category' => '',
+        'address' => '',
+        'room_number' => '',
+        'education' => '',
+        'guardian_name' => '',
+        'guardian_relationship' => '',
+        'guardian_address' => '',
+        'guardian_phone' => '',
+        'occupation' => '',
+        'monthly_income' => '',
+        'health_conditions' => '',
+        'allergies' => '',
+        'identification_marks' => '',
+        'joining_reason' => '',
+        'emergency_contact' => '',
+        'declarant_name' => '',
+        'declaration_date' => '',
+        'office_care_of' => '',
+    ];
+    $initialResidentForm = $residentFormDefaults;
+    foreach ($residentFormDefaults as $field => $default) {
+        if (! in_array($field, ['id', 'photo_url'], true)) {
+            $initialResidentForm[$field] = old($field, $default);
+        }
+    }
+    $initialResidentForm['id'] = old('_resident_id');
+@endphp
+<div class="space-y-5" x-data="{
+    residentForm: @js($initialResidentForm),
+    residentFormDefaults: @js($residentFormDefaults),
+    resetResidentForm() {
+        this.residentForm = { ...this.residentFormDefaults };
+    },
+    editResident(resident) {
+        this.residentForm = { ...this.residentFormDefaults, ...resident };
+        this.$refs.resident.showModal();
+    },
+}">
     <header class="flex flex-wrap items-center justify-between gap-4">
         <div>
             <h1 class="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">Residents &amp; Medicine Schedules</h1>
@@ -14,7 +60,7 @@
                 <a href="{{ route('qr.meds') }}" class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-emerald-800 hover:bg-emerald-100">Live QR Medicine View &rarr;</a>
             @endcan
             @can('manage-meds')
-                <button type="button" aria-haspopup="dialog" aria-controls="add-resident" @click="$refs.resident.showModal()"
+                <button type="button" aria-haspopup="dialog" aria-controls="add-resident" @click="resetResidentForm(); $refs.resident.showModal()"
                         class="cursor-pointer rounded-xl border border-kanivu-200 bg-white px-4 py-2.5 text-kanivu-700 hover:bg-kanivu-50">+ Add Resident</button>
                 <button type="button" aria-haspopup="dialog" aria-controls="add-schedule" @click="$refs.schedule.showModal()"
                         @disabled($activeResidents->isEmpty())
@@ -57,13 +103,44 @@
             </form>
         </div>
 
-        <div class="hidden grid-cols-[minmax(0,2fr)_1fr_6rem_7rem_1rem] gap-4 border-b border-slate-200 bg-slate-50 px-5 py-3 text-xs font-bold tracking-wide text-slate-600 uppercase @2xl:grid">
-            <span>Resident</span><span>Room / Ward</span><span>Status</span><span>Schedules</span>
+        <div class="hidden grid-cols-[minmax(0,2fr)_1fr_6rem_7rem_auto_1rem] gap-4 border-b border-slate-200 bg-slate-50 px-5 py-3 text-xs font-bold tracking-wide text-slate-600 uppercase @2xl:grid">
+            <span>Resident</span><span>Room / Ward</span><span>Status</span><span>Schedules</span><span>Actions</span><span></span>
         </div>
         <div class="divide-y divide-slate-100">
             @forelse ($residents as $resident)
                 <details class="group" {{ session('open_resident') === $resident->id ? 'open' : '' }}>
-                    <summary class="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-x-3 gap-y-2 px-4 py-4 hover:bg-slate-50 group-open:bg-kanivu-50/50 @2xl:grid-cols-[minmax(0,2fr)_1fr_6rem_7rem_1rem] @2xl:gap-4 @2xl:px-5 [&::-webkit-details-marker]:hidden">
+                    @php
+                        $editResidentForm = $resident->only([
+                            'id',
+                            'application_number',
+                            'full_name',
+                            'name_ml',
+                            'age',
+                            'gender',
+                            'category',
+                            'address',
+                            'room_number',
+                            'education',
+                            'guardian_name',
+                            'guardian_relationship',
+                            'guardian_address',
+                            'guardian_phone',
+                            'occupation',
+                            'monthly_income',
+                            'health_conditions',
+                            'allergies',
+                            'identification_marks',
+                            'joining_reason',
+                            'emergency_contact',
+                            'declarant_name',
+                            'office_care_of',
+                        ]);
+                        $editResidentForm['photo_url'] = $resident->photo_path
+                            ? Storage::disk('public')->url($resident->photo_path)
+                            : null;
+                        $editResidentForm['declaration_date'] = $resident->declaration_date?->format('Y-m-d') ?? '';
+                    @endphp
+                    <summary class="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto_auto_1rem] items-center gap-x-3 gap-y-2 px-4 py-4 hover:bg-slate-50 group-open:bg-kanivu-50/50 @2xl:grid-cols-[minmax(0,2fr)_1fr_6rem_7rem_auto_1rem] @2xl:gap-4 @2xl:px-5 [&::-webkit-details-marker]:hidden">
                         <span class="min-w-0 wrap-anywhere">
                             <span class="flex items-center gap-3">
                                 @if ($resident->photo_path)
@@ -85,7 +162,10 @@
                             {{ $resident->is_active ? 'Active' : 'Inactive' }}
                         </span>
                         <span class="col-start-2 row-start-2 text-xs font-bold text-kanivu-700 @2xl:col-auto @2xl:row-auto">{{ $resident->medicineSchedules->count() }} {{ Str::plural('schedule', $resident->medicineSchedules->count()) }}</span>
-                        <svg class="col-start-3 row-span-2 row-start-1 size-4 text-slate-500 transition-transform group-open:rotate-180 @2xl:col-auto @2xl:row-auto" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                        @can('manage-meds')
+                            <button type="button" @click.stop="editResident(@js($editResidentForm))" aria-label="Edit {{ $resident->full_name }}" class="col-start-3 row-span-2 row-start-1 cursor-pointer rounded-lg border border-kanivu-200 px-3 py-1 text-xs font-bold text-kanivu-700 hover:bg-kanivu-50 @2xl:col-auto @2xl:row-auto">Edit</button>
+                        @endcan
+                        <svg class="col-start-4 row-span-2 row-start-1 size-4 text-slate-500 transition-transform group-open:rotate-180 @2xl:col-auto @2xl:row-auto" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                     </summary>
                     <div class="space-y-4 px-4 pt-3 pb-5 sm:px-5">
                         <div class="flex flex-wrap items-center justify-between gap-3">

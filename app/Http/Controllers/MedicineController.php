@@ -70,6 +70,49 @@ class MedicineController extends Controller
 
     public function storeResident(Request $request): RedirectResponse
     {
+        $validated = $this->validatedResidentData($request);
+        $photoPath = $this->storeResidentPhoto($request);
+        if ($photoPath !== null) {
+            $validated['photo_path'] = $photoPath;
+        }
+
+        $resident = Resident::create(array_merge($validated, ['is_active' => true]));
+
+        return to_route('meds.index', ['sort' => 'newest'])
+            ->with('open_resident', $resident->id)
+            ->with('status', 'Resident profile added.');
+    }
+
+    public function updateResident(Request $request, Resident $resident): RedirectResponse
+    {
+        $validated = $this->validatedResidentData($request);
+        $oldPhotoPath = $resident->photo_path;
+        $newPhotoPath = $this->storeResidentPhoto($request);
+        if ($newPhotoPath !== null) {
+            $validated['photo_path'] = $newPhotoPath;
+        }
+
+        $resident->update($validated);
+
+        if (
+            $newPhotoPath !== null
+            && $oldPhotoPath !== null
+            && $oldPhotoPath !== $newPhotoPath
+            && dirname($oldPhotoPath) === 'residents'
+        ) {
+            Storage::disk('public')->delete($oldPhotoPath);
+        }
+
+        return to_route('meds.index')
+            ->with('open_resident', $resident->id)
+            ->with('status', 'Resident profile updated.');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function validatedResidentData(Request $request): array
+    {
         $validated = $request->validate([
             'application_number' => ['nullable', 'string', 'max:100'],
             'photo' => ['nullable', 'image', 'mimes:jpeg,jpg,png,webp', 'max:5120'],
@@ -97,20 +140,23 @@ class MedicineController extends Controller
             'office_care_of' => ['nullable', 'string', 'max:150'],
         ]);
 
+        unset($validated['photo']);
+
+        return $validated;
+    }
+
+    private function storeResidentPhoto(Request $request): ?string
+    {
         if ($request->hasFile('photo')) {
             $photoPath = $request->file('photo')->store('residents', 'public');
             if ($photoPath === false) {
                 throw ValidationException::withMessages(['photo' => 'The resident photo could not be saved.']);
             }
-            $validated['photo_path'] = $photoPath;
+
+            return $photoPath;
         }
-        unset($validated['photo']);
 
-        $resident = Resident::create(array_merge($validated, ['is_active' => true]));
-
-        return to_route('meds.index', ['sort' => 'newest'])
-            ->with('open_resident', $resident->id)
-            ->with('status', 'Resident profile added.');
+        return null;
     }
 
     public function toggleResident(Resident $resident): RedirectResponse

@@ -2,14 +2,20 @@
         @if ($errors->getBag('resident')->any())
             x-init="$nextTick(() => $el.showModal())"
         @elseif (request()->query('open') === 'add-resident')
-            x-init="$nextTick(() => { const url = new URL(location.href); url.searchParams.delete('open'); history.replaceState(null, '', url.pathname + url.search + url.hash); $el.showModal() })"
+            x-init="$nextTick(() => { resetResidentForm(); const url = new URL(location.href); url.searchParams.delete('open'); history.replaceState(null, '', url.pathname + url.search + url.hash); $el.showModal() })"
         @endif
+        @close="resetResidentForm()"
         class="m-auto max-h-[92dvh] w-[min(38rem,94vw)] overflow-y-auto rounded-2xl bg-white text-slate-900 shadow-xl backdrop:bg-slate-950/50">
-    <form action="{{ route('meds.residents.store') }}" method="POST" enctype="multipart/form-data">
+    <form method="POST" enctype="multipart/form-data"
+          :action="residentForm.id ? '{{ route('meds.residents.update', ['resident' => '__resident_id__']) }}'.replace('__resident_id__', residentForm.id) : '{{ route('meds.residents.store') }}'">
         @csrf
+        <template x-if="residentForm.id">
+            @method('PUT')
+        </template>
+        <input type="hidden" name="_resident_id" :value="residentForm.id || ''">
         <input type="hidden" name="_error_bag" value="resident">
         <header class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
-            <h2 id="resident-title" class="text-lg font-extrabold">Add Resident</h2>
+            <h2 id="resident-title" class="text-lg font-extrabold" x-text="residentForm.id ? 'Edit Resident' : 'Add Resident'">Add Resident</h2>
             <button type="button" aria-label="Close" @click="$refs.resident.close()" class="size-9 cursor-pointer rounded-full bg-slate-100 text-xl hover:bg-slate-200">&times;</button>
         </header>
         <div class="space-y-4 p-5">
@@ -25,7 +31,7 @@
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div>
                         <label for="meds-application_number" class="mb-1 block text-xs font-bold text-slate-600">Application / Form No</label>
-                        <input id="meds-application_number" type="text" name="application_number" value="{{ old('application_number') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <input id="meds-application_number" type="text" name="application_number" value="{{ old('application_number') }}" x-model="residentForm.application_number" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                     <div>
                         <label for="meds-photo" class="mb-1 block text-xs font-bold text-slate-600">Photo</label>
@@ -33,24 +39,28 @@
                         <p class="mt-1 text-xs text-slate-500">JPEG, PNG or WebP; max 5 MB.</p>
                     </div>
                 </div>
+                <div x-show="residentForm.photo_url" class="flex items-center gap-3">
+                    <img :src="residentForm.photo_url" :alt="residentForm.full_name" class="size-16 rounded-lg object-cover">
+                    <span class="text-xs text-slate-600">Current photo</span>
+                </div>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div>
                         <label for="meds-full_name" class="mb-1 block text-xs font-bold text-slate-600">Name (English) *</label>
-                        <input id="meds-full_name" type="text" name="full_name" value="{{ old('full_name') }}" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <input id="meds-full_name" type="text" name="full_name" value="{{ old('full_name') }}" x-model="residentForm.full_name" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                     <div>
                         <label for="meds-name_ml" class="mb-1 block text-xs font-bold text-slate-600">Name (Malayalam)</label>
-                        <input id="meds-name_ml" type="text" name="name_ml" value="{{ old('name_ml') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <input id="meds-name_ml" type="text" name="name_ml" value="{{ old('name_ml') }}" x-model="residentForm.name_ml" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                 </div>
                 <div class="grid gap-3 sm:grid-cols-3">
                     <div>
                         <label for="meds-age" class="mb-1 block text-xs font-bold text-slate-600">Age</label>
-                        <input id="meds-age" type="number" name="age" value="{{ old('age') }}" min="1" max="120" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <input id="meds-age" type="number" name="age" value="{{ old('age') }}" x-model="residentForm.age" min="1" max="120" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                     <div>
                         <label for="meds-gender" class="mb-1 block text-xs font-bold text-slate-600">Gender *</label>
-                        <select id="meds-gender" name="gender" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                        <select id="meds-gender" name="gender" x-model="residentForm.gender" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
                             @foreach ($genders as $key => $label)
                                 <option value="{{ $key }}" @selected(old('gender') === $key)>{{ $label }}</option>
                             @endforeach
@@ -58,7 +68,7 @@
                     </div>
                     <div>
                         <label for="meds-category" class="mb-1 block text-xs font-bold text-slate-600">Category</label>
-                        <select id="meds-category" name="category" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                        <select id="meds-category" name="category" x-model="residentForm.category" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
                             <option value="">Select category</option>
                             @foreach (['വികലാംഗ', 'അനാഥ', 'അഗതി', 'Other'] as $category)
                                 <option value="{{ $category }}" @selected(old('category') === $category)>{{ $category }}</option>
@@ -68,16 +78,16 @@
                 </div>
                 <div>
                     <label for="meds-address" class="mb-1 block text-xs font-bold text-slate-600">Address</label>
-                    <textarea id="meds-address" name="address" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('address') }}</textarea>
+                    <textarea id="meds-address" name="address" x-model="residentForm.address" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('address') }}</textarea>
                 </div>
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div>
                         <label for="meds-room_number" class="mb-1 block text-xs font-bold text-slate-600">Room/Ward</label>
-                        <input id="meds-room_number" type="text" name="room_number" value="{{ old('room_number') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <input id="meds-room_number" type="text" name="room_number" value="{{ old('room_number') }}" x-model="residentForm.room_number" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                     <div>
                         <label for="meds-education" class="mb-1 block text-xs font-bold text-slate-600">Education</label>
-                        <input id="meds-education" type="text" name="education" value="{{ old('education') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <input id="meds-education" type="text" name="education" value="{{ old('education') }}" x-model="residentForm.education" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                 </div>
             </section>
@@ -86,29 +96,29 @@
                 <div class="grid gap-3 sm:grid-cols-2">
                     <div>
                         <label for="meds-guardian_name" class="mb-1 block text-xs font-bold text-slate-600">Guardian Name</label>
-                        <input id="meds-guardian_name" type="text" name="guardian_name" value="{{ old('guardian_name') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <input id="meds-guardian_name" type="text" name="guardian_name" value="{{ old('guardian_name') }}" x-model="residentForm.guardian_name" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                     <div>
                         <label for="meds-guardian_relationship" class="mb-1 block text-xs font-bold text-slate-600">Relationship</label>
-                        <input id="meds-guardian_relationship" type="text" name="guardian_relationship" value="{{ old('guardian_relationship') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <input id="meds-guardian_relationship" type="text" name="guardian_relationship" value="{{ old('guardian_relationship') }}" x-model="residentForm.guardian_relationship" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                 </div>
                 <div>
                     <label for="meds-guardian_address" class="mb-1 block text-xs font-bold text-slate-600">Guardian Address</label>
-                    <textarea id="meds-guardian_address" name="guardian_address" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('guardian_address') }}</textarea>
+                    <textarea id="meds-guardian_address" name="guardian_address" x-model="residentForm.guardian_address" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('guardian_address') }}</textarea>
                 </div>
                 <div class="grid gap-3 sm:grid-cols-3">
                     <div>
                         <label for="meds-guardian_phone" class="mb-1 block text-xs font-bold text-slate-600">Guardian Phone</label>
-                        <input id="meds-guardian_phone" type="text" name="guardian_phone" value="{{ old('guardian_phone') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <input id="meds-guardian_phone" type="text" name="guardian_phone" value="{{ old('guardian_phone') }}" x-model="residentForm.guardian_phone" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                     <div>
                         <label for="meds-occupation" class="mb-1 block text-xs font-bold text-slate-600">Job / Occupation</label>
-                        <input id="meds-occupation" type="text" name="occupation" value="{{ old('occupation') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <input id="meds-occupation" type="text" name="occupation" value="{{ old('occupation') }}" x-model="residentForm.occupation" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                     <div>
                         <label for="meds-monthly_income" class="mb-1 block text-xs font-bold text-slate-600">Monthly Income</label>
-                        <input id="meds-monthly_income" type="text" name="monthly_income" value="{{ old('monthly_income') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <input id="meds-monthly_income" type="text" name="monthly_income" value="{{ old('monthly_income') }}" x-model="residentForm.monthly_income" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                 </div>
             </section>
@@ -116,23 +126,23 @@
                 <h3 class="text-sm font-extrabold text-kanivu-800">Care &amp; Application</h3>
                 <div>
                     <label for="meds-health_conditions" class="mb-1 block text-xs font-bold text-slate-600">Health Condition</label>
-                    <textarea id="meds-health_conditions" name="health_conditions" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('health_conditions') }}</textarea>
+                    <textarea id="meds-health_conditions" name="health_conditions" x-model="residentForm.health_conditions" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('health_conditions') }}</textarea>
                 </div>
                 <div>
                     <label for="meds-allergies" class="mb-1 block text-xs font-bold text-slate-600">Allergies</label>
-                    <input id="meds-allergies" type="text" name="allergies" value="{{ old('allergies') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    <input id="meds-allergies" type="text" name="allergies" value="{{ old('allergies') }}" x-model="residentForm.allergies" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                 </div>
                 <div>
                     <label for="meds-identification_marks" class="mb-1 block text-xs font-bold text-slate-600">Identification Marks</label>
-                    <textarea id="meds-identification_marks" name="identification_marks" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('identification_marks') }}</textarea>
+                    <textarea id="meds-identification_marks" name="identification_marks" x-model="residentForm.identification_marks" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('identification_marks') }}</textarea>
                 </div>
                 <div>
                     <label for="meds-joining_reason" class="mb-1 block text-xs font-bold text-slate-600">Reason / Circumstances for Joining</label>
-                    <textarea id="meds-joining_reason" name="joining_reason" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('joining_reason') }}</textarea>
+                    <textarea id="meds-joining_reason" name="joining_reason" x-model="residentForm.joining_reason" rows="3" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('joining_reason') }}</textarea>
                 </div>
                 <div>
                     <label for="meds-emergency_contact" class="mb-1 block text-xs font-bold text-slate-600">Emergency Contact</label>
-                    <input id="meds-emergency_contact" type="text" name="emergency_contact" value="{{ old('emergency_contact') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    <input id="meds-emergency_contact" type="text" name="emergency_contact" value="{{ old('emergency_contact') }}" x-model="residentForm.emergency_contact" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                 </div>
             </section>
             <section class="space-y-3 border-t border-slate-100 pt-4">
@@ -140,22 +150,22 @@
                 <div class="grid gap-3 sm:grid-cols-3">
                     <div class="sm:col-span-2">
                         <label for="meds-declarant_name" class="mb-1 block text-xs font-bold text-slate-600">Declarant Name</label>
-                        <input id="meds-declarant_name" type="text" name="declarant_name" value="{{ old('declarant_name') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <input id="meds-declarant_name" type="text" name="declarant_name" value="{{ old('declarant_name') }}" x-model="residentForm.declarant_name" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                     <div>
                         <label for="meds-declaration_date" class="mb-1 block text-xs font-bold text-slate-600">Date</label>
-                        <input id="meds-declaration_date" type="date" name="declaration_date" value="{{ old('declaration_date') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <input id="meds-declaration_date" type="date" name="declaration_date" value="{{ old('declaration_date') }}" x-model="residentForm.declaration_date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                 </div>
                 <div>
                     <label for="meds-office_care_of" class="mb-1 block text-xs font-bold text-slate-600">Office Use: C/O</label>
-                    <input id="meds-office_care_of" type="text" name="office_care_of" value="{{ old('office_care_of') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    <input id="meds-office_care_of" type="text" name="office_care_of" value="{{ old('office_care_of') }}" x-model="residentForm.office_care_of" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                 </div>
             </section>
         </div>
         <footer class="sticky bottom-0 flex items-center justify-end gap-3 border-t border-slate-200 bg-white px-5 py-4 text-sm font-bold">
             <button type="button" @click="$refs.resident.close()" class="cursor-pointer rounded-xl px-4 py-2.5 text-slate-700 hover:bg-slate-100">Cancel</button>
-            <button type="submit" class="cursor-pointer rounded-xl bg-kanivu-700 px-5 py-2.5 text-white hover:bg-kanivu-900">Save Resident</button>
+            <button type="submit" class="cursor-pointer rounded-xl bg-kanivu-700 px-5 py-2.5 text-white hover:bg-kanivu-900" x-text="residentForm.id ? 'Update Resident' : 'Save Resident'">Save Resident</button>
         </footer>
     </form>
 </dialog>

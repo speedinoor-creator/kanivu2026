@@ -71,6 +71,68 @@ class ResidentDirectoryTest extends TestCase
             ->assertSee(Storage::disk('public')->url($resident->photo_path));
     }
 
+    public function test_resident_edits_keep_the_existing_photo_or_replace_it_with_a_new_upload(): void
+    {
+        $this->signIn();
+        Storage::fake('public');
+
+        $this->post(route('meds.residents.store'), [
+            '_error_bag' => 'resident',
+            'photo' => UploadedFile::fake()->image('original.jpg'),
+            'full_name' => 'Original Resident',
+            'gender' => 'female',
+        ])->assertSessionHasNoErrors();
+
+        $resident = Resident::where('full_name', 'Original Resident')->firstOrFail();
+        $originalPhotoPath = $resident->photo_path;
+        $this->get(route('meds.index'))->assertOk()->assertSee('Edit');
+
+        $residentData = [
+            '_error_bag' => 'resident',
+            '_resident_id' => $resident->id,
+            'application_number' => 'KAN-EDIT-01',
+            'full_name' => 'Updated Resident',
+            'name_ml' => 'പുതുക്കിയ പേര്',
+            'age' => 72,
+            'gender' => 'female',
+            'category' => 'Other',
+            'address' => 'Updated address',
+            'guardian_name' => 'Updated guardian',
+            'guardian_relationship' => 'Son',
+            'guardian_address' => 'Updated guardian address',
+            'guardian_phone' => '0987654321',
+            'occupation' => 'Caregiver',
+            'monthly_income' => '30000',
+            'health_conditions' => 'Updated condition',
+            'education' => 'Higher secondary',
+            'identification_marks' => 'Updated mark',
+            'joining_reason' => 'Updated reason',
+            'declarant_name' => 'Updated declarant',
+            'declaration_date' => '2026-12-24',
+            'office_care_of' => 'Updated office note',
+        ];
+
+        $this->put(route('meds.residents.update', $resident), $residentData)
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('meds.index'));
+
+        $resident->refresh();
+        $this->assertSame('Updated Resident', $resident->full_name);
+        $this->assertSame('Updated guardian', $resident->guardian_name);
+        $this->assertSame($originalPhotoPath, $resident->photo_path);
+        Storage::disk('public')->assertExists($originalPhotoPath);
+
+        $this->put(route('meds.residents.update', $resident), [
+            ...$residentData,
+            'photo' => UploadedFile::fake()->image('replacement.jpg'),
+        ])->assertSessionHasNoErrors();
+
+        $resident->refresh();
+        $this->assertNotSame($originalPhotoPath, $resident->photo_path);
+        Storage::disk('public')->assertMissing($originalPhotoPath);
+        Storage::disk('public')->assertExists($resident->photo_path);
+    }
+
     public function test_directory_pages_and_search_do_not_limit_the_schedule_options(): void
     {
         $this->signIn();
