@@ -180,18 +180,24 @@
     <form action="{{ route('meds.schedules.store') }}" method="POST"
           x-data="{
               frequency: @js(old('frequency', 'daily')),
-              times: @js(array_values((array) old('administration_times', ['08:00']))),
+              slots: @js(collect((array) old('administration_times', ['08:00']))->values()->map(fn ($time, $index) => [
+                  'time' => $time,
+                  'dosage' => old('slot_dosages.' . $index, ''),
+              ])->all()),
               setPreset(preset) {
-                  if (preset === 1) this.times = ['08:00'];
-                  if (preset === 2) this.times = ['08:00', '20:00'];
-                  if (preset === 3) this.times = ['08:00', '13:30', '20:30'];
-                  if (preset === 4) this.times = ['07:00', '12:00', '17:00', '21:30'];
+                  const presetTimes = {
+                      1: ['08:00'],
+                      2: ['08:00', '20:00'],
+                      3: ['08:00', '13:30', '20:30'],
+                      4: ['07:00', '12:00', '17:00', '21:30'],
+                  };
+                  this.slots = presetTimes[preset].map(time => ({ time, dosage: '' }));
               },
               addTime() {
-                  if (this.times.length < 8) this.times.push('12:00');
+                  if (this.slots.length < 8) this.slots.push({ time: '12:00', dosage: '' });
               },
               removeTime(idx) {
-                  if (this.times.length > 1) this.times.splice(idx, 1);
+                  if (this.slots.length > 1) this.slots.splice(idx, 1);
               }
           }">
         @csrf
@@ -221,19 +227,13 @@
                 <label for="meds-medicine_name" class="block text-xs font-bold text-slate-600 mb-1">Medicine Name *</label>
                 <input id="meds-medicine_name" type="text" name="medicine_name" value="{{ old('medicine_name') }}" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
             </div>
-            <div class="grid gap-3 sm:grid-cols-2">
-                <div>
-                    <label for="meds-dosage" class="block text-xs font-bold text-slate-600 mb-1">Dosage *</label>
-                    <input id="meds-dosage" type="text" name="dosage" value="{{ old('dosage') }}" placeholder="1 Tablet" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                </div>
-                <div>
-                    <label for="meds-meal_relation" class="block text-xs font-bold text-slate-600 mb-1">Food Relation *</label>
-                    <select id="meds-meal_relation" name="meal_relation" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
-                        @foreach ($mealRelations as $key => $label)
-                            <option value="{{ $key }}" @selected(old('meal_relation') === $key)>{{ $label }}</option>
-                        @endforeach
-                    </select>
-                </div>
+            <div>
+                <label for="meds-meal_relation" class="block text-xs font-bold text-slate-600 mb-1">Food Relation *</label>
+                <select id="meds-meal_relation" name="meal_relation" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                    @foreach ($mealRelations as $key => $label)
+                        <option value="{{ $key }}" @selected(old('meal_relation') === $key)>{{ $label }}</option>
+                    @endforeach
+                </select>
             </div>
 
             <!-- Frequency: Daily / Weekly / Monthly -->
@@ -284,17 +284,26 @@
                     </div>
                 </div>
 
-                <template x-for="(timeVal, idx) in times" :key="idx">
-                    <div class="flex items-center gap-2">
-                        <input type="time" :name="'administration_times[' + idx + ']'" x-model="times[idx]" required
-                               :aria-label="'Time slot ' + (idx + 1)" class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
-                        <button type="button" x-show="times.length > 1" @click="removeTime(idx)"
-                                class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100"
+                <template x-for="(slot, idx) in slots" :key="idx">
+                    <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
+                        <label class="min-w-0">
+                            <span class="mb-1 block text-[10px] font-bold text-slate-500">Time</span>
+                            <input type="time" :name="'administration_times[' + idx + ']'" x-model="slot.time" required
+                                   :aria-label="'Time slot ' + (idx + 1)" class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+                        </label>
+                        <label class="min-w-0">
+                            <span class="mb-1 block text-[10px] font-bold text-slate-500">Dosage *</span>
+                            <input type="text" :name="'slot_dosages[' + idx + ']'" x-model="slot.dosage" required maxlength="80"
+                                   placeholder="1, 1/2, 0.5, 5ml" :aria-label="'Dosage for time slot ' + (idx + 1)"
+                                   class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+                        </label>
+                        <button type="button" x-show="slots.length > 1" @click="removeTime(idx)"
+                                class="mb-0.5 px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100"
                                 title="Remove time">&times;</button>
                     </div>
                 </template>
 
-                <button type="button" @click="addTime()" x-show="times.length < 8"
+                <button type="button" @click="addTime()" x-show="slots.length < 8"
                         class="w-full py-1.5 rounded-lg border border-dashed border-emerald-400 bg-white text-emerald-700 text-xs font-bold hover:bg-emerald-50 transition">
                     + Add Another Time
                 </button>

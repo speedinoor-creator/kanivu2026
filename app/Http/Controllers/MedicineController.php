@@ -174,10 +174,10 @@ class MedicineController extends Controller
         $validated = $request->validate([
             'resident_id' => ['required', 'exists:residents,id'],
             'medicine_name' => ['required', 'string', 'max:150'],
-            'dosage' => ['required', 'string', 'max:80'],
-            'administration_time' => ['nullable', 'date_format:H:i', 'required_without:administration_times'],
-            'administration_times' => ['nullable', 'array', 'min:1', 'max:8', 'required_without:administration_time'],
-            'administration_times.*' => ['required', 'date_format:H:i'],
+            'administration_times' => ['required', 'array', 'list', 'min:1', 'max:8'],
+            'administration_times.*' => ['required', 'date_format:H:i', 'distinct'],
+            'slot_dosages' => ['required', 'array', 'list', 'min:1', 'max:8', 'size:'.count((array) $request->input('administration_times', []))],
+            'slot_dosages.*' => ['required', 'string', 'max:80'],
             'meal_relation' => ['required', 'in:'.implode(',', array_keys(MedicineSchedule::MEAL_RELATIONS))],
             'frequency' => ['nullable', "in:{$frequencyKeys}"],
             'days_of_week' => ['nullable', 'required_if:frequency,weekly', 'array', 'min:1'],
@@ -196,18 +196,23 @@ class MedicineController extends Controller
             ? (int) $validated['day_of_month']
             : null;
 
-        $times = ! empty($validated['administration_times'])
-            ? $validated['administration_times']
-            : [$validated['administration_time']];
-        $times = collect($times)->filter()->unique()->sort()->values();
+        $slots = collect($validated['administration_times'])
+            ->values()
+            ->map(fn (string $time, int $index): array => [
+                'time' => $time,
+                'dosage' => $validated['slot_dosages'][$index],
+            ])
+            ->sortBy('time')
+            ->values();
 
-        DB::transaction(function () use ($times, $validated, $frequency, $daysOfWeek, $dayOfMonth, $request): void {
-            foreach ($times as $time) {
+        DB::transaction(function () use ($slots, $validated, $frequency, $daysOfWeek, $dayOfMonth, $request): void {
+            foreach ($slots as $slot) {
                 MedicineSchedule::create([
                     'resident_id' => $validated['resident_id'],
                     'medicine_name' => $validated['medicine_name'],
-                    'dosage' => $validated['dosage'],
-                    'administration_time' => $time.':00',
+                    'dosage' => $slot['dosage'],
+                    'slot_dosage' => $slot['dosage'],
+                    'administration_time' => $slot['time'].':00',
                     'meal_relation' => $validated['meal_relation'],
                     'frequency' => $frequency,
                     'days_of_week' => $daysOfWeek,
@@ -221,7 +226,7 @@ class MedicineController extends Controller
             }
         });
 
-        $slotCount = $times->count();
+        $slotCount = $slots->count();
         $freqText = ucfirst($frequency);
 
         return back()->with('open_resident', (int) $validated['resident_id'])->with('status', sprintf(
@@ -240,7 +245,7 @@ class MedicineController extends Controller
 
         $validated = $request->validate([
             'medicine_name' => ['required', 'string', 'max:150'],
-            'dosage' => ['required', 'string', 'max:80'],
+            'slot_dosage' => ['required', 'string', 'max:80'],
             'administration_time' => ['required', 'date_format:H:i'],
             'meal_relation' => ['required', 'in:'.implode(',', array_keys(MedicineSchedule::MEAL_RELATIONS))],
             'frequency' => ['nullable', "in:{$frequencyKeys}"],
@@ -256,7 +261,8 @@ class MedicineController extends Controller
 
         $schedule->update([
             'medicine_name' => $validated['medicine_name'],
-            'dosage' => $validated['dosage'],
+            'dosage' => $validated['slot_dosage'],
+            'slot_dosage' => $validated['slot_dosage'],
             'administration_time' => $validated['administration_time'].':00',
             'meal_relation' => $validated['meal_relation'],
             'frequency' => $frequency,

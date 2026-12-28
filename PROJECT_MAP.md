@@ -15,6 +15,7 @@ Vite 8 + Tailwind CSS 4; Alpine.js 3 for Blade interactions.
 - Food reminders include Tea & Snacks; weekly/monthly/yearly date-bounded schedules generate occurrence rows exclusively in `donor_reminders`.
 - Each reminder row stores its due date, date range, meal slot, frequency, and recurrence selections; rows are bulk-inserted in chunks on save/update.
 - Medicine/Resident Care: `/admin/meds`, `/qr/meds`, `/meds/*` — `app/Http/Controllers/MedicineController.php`
+- Medicine schedules save and display a separate dosage for each administration time slot.
 - Accounting: `/admin/accounting` — `app/Http/Controllers/AccountingController.php`
 - CMS: `/admin/cms` — `app/Http/Controllers/Admin/CmsController.php`
 - Users: `/admin/users`, `/admin/roles` — `app/Http/Controllers/Admin/UserController.php`, `app/Http/Controllers/Admin/PortalRoleController.php`

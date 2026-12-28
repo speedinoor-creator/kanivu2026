@@ -29,15 +29,18 @@
     <div x-show="showAddMedicine" x-transition
          x-data="{
              frequency: 'daily',
-             times: ['{{ $now->format('H:i') }}'],
+             slots: [{ time: '{{ $now->format('H:i') }}', dosage: '' }],
              setPreset(n) {
-                 if (n === 1) this.times = ['08:00'];
-                 if (n === 2) this.times = ['08:00', '20:00'];
-                 if (n === 3) this.times = ['08:00', '13:30', '20:30'];
-                 if (n === 4) this.times = ['07:00', '12:00', '17:00', '21:30'];
+                 const presetTimes = {
+                     1: ['08:00'],
+                     2: ['08:00', '20:00'],
+                     3: ['08:00', '13:30', '20:30'],
+                     4: ['07:00', '12:00', '17:00', '21:30'],
+                 };
+                 this.slots = presetTimes[n].map(time => ({ time, dosage: '' }));
              },
-             addTime() { if (this.times.length < 8) this.times.push('12:00'); },
-             removeTime(i) { if (this.times.length > 1) this.times.splice(i, 1); }
+             addTime() { if (this.slots.length < 8) this.slots.push({ time: '12:00', dosage: '' }); },
+             removeTime(i) { if (this.slots.length > 1) this.slots.splice(i, 1); }
          }"
          class="bg-white rounded-2xl border border-emerald-200 p-5">
         <h2 class="font-extrabold text-slate-900 mb-3">Add New Medicine Schedule</h2>
@@ -54,10 +57,6 @@
             <div>
                 <label class="block text-xs font-bold text-slate-600 mb-1">Medicine Name *</label>
                 <input type="text" name="medicine_name" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-            </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Dosage *</label>
-                <input type="text" name="dosage" placeholder="e.g. 1 Tablet / 5 ml" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-600 mb-1">Food Relation *</label>
@@ -106,14 +105,21 @@
                         <button type="button" @click="setPreset(2)" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold">2&times;</button>
                         <button type="button" @click="setPreset(3)" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold">3&times;</button>
                         <button type="button" @click="setPreset(4)" class="px-2 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-bold">4&times;</button>
-                        <button type="button" @click="addTime()" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">+ Time</button>
+                        <button type="button" x-show="slots.length < 8" @click="addTime()" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">+ Time</button>
                     </div>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <template x-for="(timeVal, idx) in times" :key="idx">
-                        <div class="flex items-center gap-2">
-                            <input type="time" :name="'administration_times[' + idx + ']'" x-model="times[idx]" required class="flex-1 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
-                            <button type="button" x-show="times.length > 1" @click="removeTime(idx)" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">&times;</button>
+                    <template x-for="(slot, idx) in slots" :key="idx">
+                        <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
+                            <label class="min-w-0">
+                                <span class="mb-1 block text-[10px] font-bold text-slate-500">Time</span>
+                                <input type="time" :name="'administration_times[' + idx + ']'" x-model="slot.time" required class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+                            </label>
+                            <label class="min-w-0">
+                                <span class="mb-1 block text-[10px] font-bold text-slate-500">Dosage *</span>
+                                <input type="text" :name="'slot_dosages[' + idx + ']'" x-model="slot.dosage" required maxlength="80" placeholder="1, 1/2, 0.5, 5ml" class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+                            </label>
+                            <button type="button" x-show="slots.length > 1" @click="removeTime(idx)" class="mb-0.5 px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">&times;</button>
                         </div>
                     </template>
                 </div>
@@ -153,7 +159,7 @@
                         @endif
                     </div>
                     <h3 class="text-base font-extrabold text-slate-900">{{ $sched->resident->full_name }}</h3>
-                    <p class="text-sm font-bold text-emerald-800">{{ $sched->medicine_name }} — {{ $sched->dosage }}</p>
+                    <p class="text-sm font-bold text-emerald-800">{{ $sched->medicine_name }} — {{ $sched->slotDosage() }}</p>
                     @if ($sched->resident->allergies && strtolower($sched->resident->allergies) !== 'none known')
                         <p class="text-xs font-bold text-rose-700">Allergy Alert: {{ $sched->resident->allergies }}</p>
                     @endif
@@ -208,7 +214,7 @@
                             <span class="text-xs font-semibold text-kanivu-700">{{ $sched->mealRelationLabel() }}</span>
                             <span class="text-xs text-slate-500">&bull; {{ $sched->resident->full_name }} ({{ $sched->resident->room_number ?? 'Ward' }})</span>
                         </div>
-                        <p class="text-sm font-bold text-slate-900">{{ $sched->medicine_name }} <span class="font-normal text-slate-600">({{ $sched->dosage }})</span></p>
+                        <p class="text-sm font-bold text-slate-900">{{ $sched->medicine_name }} <span class="font-normal text-slate-600">({{ $sched->slotDosage() }})</span></p>
                         @if ($log)
                             <p class="text-xs font-semibold {{ $log->status === 'given' ? 'text-emerald-700' : 'text-rose-700' }}">
                                 {{ strtoupper($log->status) }} at {{ $log->administered_at?->format('h:i A') }}

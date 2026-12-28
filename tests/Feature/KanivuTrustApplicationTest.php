@@ -258,8 +258,8 @@ class KanivuTrustApplicationTest extends TestCase
         $this->actingAs($caretaker)->post('/meds/schedules', [
             'resident_id' => $resident->id,
             'medicine_name' => 'Amoxicillin 500mg',
-            'dosage' => '1 Capsule',
             'administration_times' => ['08:00', '13:30', '20:30'],
+            'slot_dosages' => ['1 Capsule', '1 Capsule', '1 Capsule'],
             'meal_relation' => 'after_food',
             'frequency' => 'daily',
             'start_date' => today()->toDateString(),
@@ -277,8 +277,8 @@ class KanivuTrustApplicationTest extends TestCase
         $this->actingAs($caretaker)->post('/meds/schedules', [
             'resident_id' => $resident->id,
             'medicine_name' => 'Vitamin D Weekly Offday',
-            'dosage' => '1 Sachet',
             'administration_times' => ['09:00'],
+            'slot_dosages' => ['1 Sachet'],
             'meal_relation' => 'after_food',
             'frequency' => 'weekly',
             'days_of_week' => [$otherDay],
@@ -288,8 +288,8 @@ class KanivuTrustApplicationTest extends TestCase
         $this->actingAs($caretaker)->post('/meds/schedules', [
             'resident_id' => $resident->id,
             'medicine_name' => 'Vitamin D Weekly Today',
-            'dosage' => '1 Sachet',
             'administration_times' => ['10:00'],
+            'slot_dosages' => ['1 Sachet'],
             'meal_relation' => 'after_food',
             'frequency' => 'weekly',
             'days_of_week' => [$todayDay],
