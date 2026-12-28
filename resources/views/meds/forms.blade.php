@@ -180,6 +180,7 @@
     <form action="{{ route('meds.schedules.store') }}" method="POST"
           x-data="{
               frequency: @js(old('frequency', 'daily')),
+              mealRelation: @js(old('meal_relation', 'before_food')),
               slots: @js(collect((array) old('administration_times', ['08:00']))->values()->map(fn ($time, $index) => [
                   'time' => $time,
                   'dosage' => old('slot_dosages.' . $index, ''),
@@ -202,6 +203,7 @@
           }">
         @csrf
         <input type="hidden" name="_error_bag" value="schedule">
+        <input type="hidden" name="meal_relation" :value="mealRelation">
         <header class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
             <h2 id="schedule-title" class="text-lg font-extrabold">Add Medicine Schedule</h2>
             <button type="button" aria-label="Close" @click="$refs.schedule.close()" class="size-9 cursor-pointer rounded-full bg-slate-100 text-xl hover:bg-slate-200">&times;</button>
@@ -227,15 +229,6 @@
                 <label for="meds-medicine_name" class="block text-xs font-bold text-slate-600 mb-1">Medicine Name *</label>
                 <input id="meds-medicine_name" type="text" name="medicine_name" value="{{ old('medicine_name') }}" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
             </div>
-            <div>
-                <label for="meds-meal_relation" class="block text-xs font-bold text-slate-600 mb-1">Food Relation *</label>
-                <select id="meds-meal_relation" name="meal_relation" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
-                    @foreach ($mealRelations as $key => $label)
-                        <option value="{{ $key }}" @selected(old('meal_relation') === $key)>{{ $label }}</option>
-                    @endforeach
-                </select>
-            </div>
-
             <!-- Frequency: Daily / Weekly / Monthly -->
             <div>
                 <label for="meds-frequency" class="block text-xs font-bold text-slate-600 mb-1">Frequency *</label>
@@ -285,7 +278,7 @@
                 </div>
 
                 <template x-for="(slot, idx) in slots" :key="idx">
-                    <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
+                    <div class="grid grid-cols-1 min-[381px]:grid-cols-[repeat(3,minmax(0,1fr))_auto] items-end gap-2">
                         <label class="min-w-0">
                             <span class="mb-1 block text-[10px] font-bold text-slate-500">Time</span>
                             <input type="time" :name="'administration_times[' + idx + ']'" x-model="slot.time" required
@@ -296,6 +289,14 @@
                             <input type="text" :name="'slot_dosages[' + idx + ']'" x-model="slot.dosage" required maxlength="80"
                                    placeholder="1, 1/2, 0.5, 5ml" :aria-label="'Dosage for time slot ' + (idx + 1)"
                                    class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+                        </label>
+                        <label class="min-w-0">
+                            <span class="mb-1 block text-[10px] font-bold text-slate-500">Food Relation *</span>
+                            <select x-model="mealRelation" required class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+                                @foreach ($mealRelations as $key => $label)
+                                    <option value="{{ $key }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
                         </label>
                         <button type="button" x-show="slots.length > 1" @click="removeTime(idx)"
                                 class="mb-0.5 px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100"

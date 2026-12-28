@@ -29,6 +29,7 @@
     <div x-show="showAddMedicine" x-transition
          x-data="{
              frequency: 'daily',
+             mealRelation: @js(old('meal_relation', 'before_food')),
              slots: [{ time: '{{ $now->format('H:i') }}', dosage: '' }],
              setPreset(n) {
                  const presetTimes = {
@@ -46,6 +47,7 @@
         <h2 class="font-extrabold text-slate-900 mb-3">Add New Medicine Schedule</h2>
         <form method="POST" action="{{ route('qr.meds.schedules.store') }}" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             @csrf
+            <input type="hidden" name="meal_relation" :value="mealRelation">
             <div>
                 <label class="block text-xs font-bold text-slate-600 mb-1">Resident *</label>
                 <select name="resident_id" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
@@ -57,14 +59,6 @@
             <div>
                 <label class="block text-xs font-bold text-slate-600 mb-1">Medicine Name *</label>
                 <input type="text" name="medicine_name" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-            </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-600 mb-1">Food Relation *</label>
-                <select name="meal_relation" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
-                    @foreach ($mealRelations as $key => $label)
-                        <option value="{{ $key }}">{{ $label }}</option>
-                    @endforeach
-                </select>
             </div>
             <div>
                 <label class="block text-xs font-bold text-slate-600 mb-1">Frequency *</label>
@@ -110,7 +104,7 @@
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <template x-for="(slot, idx) in slots" :key="idx">
-                        <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-2">
+                        <div class="grid grid-cols-1 min-[381px]:grid-cols-[repeat(3,minmax(0,1fr))_auto] items-end gap-2">
                             <label class="min-w-0">
                                 <span class="mb-1 block text-[10px] font-bold text-slate-500">Time</span>
                                 <input type="time" :name="'administration_times[' + idx + ']'" x-model="slot.time" required class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
@@ -118,6 +112,14 @@
                             <label class="min-w-0">
                                 <span class="mb-1 block text-[10px] font-bold text-slate-500">Dosage *</span>
                                 <input type="text" :name="'slot_dosages[' + idx + ']'" x-model="slot.dosage" required maxlength="80" placeholder="1, 1/2, 0.5, 5ml" class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+                            </label>
+                            <label class="min-w-0">
+                                <span class="mb-1 block text-[10px] font-bold text-slate-500">Food Relation *</span>
+                                <select x-model="mealRelation" required class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+                                    @foreach ($mealRelations as $key => $label)
+                                        <option value="{{ $key }}">{{ $label }}</option>
+                                    @endforeach
+                                </select>
                             </label>
                             <button type="button" x-show="slots.length > 1" @click="removeTime(idx)" class="mb-0.5 px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">&times;</button>
                         </div>
