@@ -12,7 +12,13 @@ return new class extends Migration
             Schema::table('medicine_schedules', function (Blueprint $table) {
                 $table->string('dosage', 80)->nullable();
             });
+
+            return;
         }
+
+        Schema::table('medicine_schedules', function (Blueprint $table) {
+            $table->string('dosage', 80)->nullable()->change();
+        });
     }
 
     public function down(): void
