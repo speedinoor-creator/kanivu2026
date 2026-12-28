@@ -183,7 +183,7 @@
               mealRelation: @js(old('meal_relation', 'before_food')),
               slots: @js(collect((array) old('administration_times', ['08:00']))->values()->map(fn ($time, $index) => [
                   'time' => $time,
-                  'dosage' => old('slot_dosages.' . $index, ''),
+                  'dosage' => old('dosages.' . $index, ''),
               ])->all()),
               setPreset(preset) {
                   const presetTimes = {
@@ -195,7 +195,10 @@
                   this.slots = presetTimes[preset].map(time => ({ time, dosage: '' }));
               },
               addTime() {
-                  if (this.slots.length < 8) this.slots.push({ time: '12:00', dosage: '' });
+                  if (this.slots.length < 8) {
+                      const previousSlot = this.slots[this.slots.length - 1];
+                      this.slots.push({ time: previousSlot.time, dosage: previousSlot.dosage });
+                  }
               },
               removeTime(idx) {
                   if (this.slots.length > 1) this.slots.splice(idx, 1);
@@ -286,7 +289,7 @@
                         </label>
                         <label class="min-w-0">
                             <span class="mb-1 block text-[10px] font-bold text-slate-500">Dosage *</span>
-                            <input type="text" :name="'slot_dosages[' + idx + ']'" x-model="slot.dosage" required maxlength="80"
+                            <input type="text" :name="'dosages[' + idx + ']'" x-model="slot.dosage" required maxlength="80"
                                    placeholder="1, 1/2, 0.5, 5ml" :aria-label="'Dosage for time slot ' + (idx + 1)"
                                    class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
                         </label>

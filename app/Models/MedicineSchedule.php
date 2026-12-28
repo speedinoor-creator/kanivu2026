@@ -38,7 +38,6 @@ class MedicineSchedule extends Model
         'resident_id',
         'medicine_name',
         'dosage',
-        'slot_dosage',
         'administration_time',
         'meal_relation',
         'frequency',
@@ -157,11 +156,6 @@ class MedicineSchedule extends Model
     public function formattedTime(): string
     {
         return Carbon::parse($this->administration_time)->format('h:i A');
-    }
-
-    public function slotDosage(): string
-    {
-        return $this->slot_dosage ?? $this->dosage;
     }
 
     public function isDueAround(?Carbon $now = null, int $windowMinutes = 60): bool

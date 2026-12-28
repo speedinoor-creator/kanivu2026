@@ -8,15 +8,14 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('medicine_schedules', function (Blueprint $table) {
-            $table->string('slot_dosage', 80)->nullable()->after('dosage');
-        });
+        if (! Schema::hasColumn('medicine_schedules', 'dosage')) {
+            Schema::table('medicine_schedules', function (Blueprint $table) {
+                $table->string('dosage', 80)->nullable();
+            });
+        }
     }
 
     public function down(): void
     {
-        Schema::table('medicine_schedules', function (Blueprint $table) {
-            $table->dropColumn('slot_dosage');
-        });
     }
 };

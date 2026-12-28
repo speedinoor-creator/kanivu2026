@@ -230,7 +230,7 @@
                                                 {{ $sched->frequencyLabel() }}
                                             </span>
                                             <span class="font-bold text-sm wrap-anywhere text-slate-900">{{ $sched->medicine_name }}</span>
-                                            <span class="text-xs text-slate-600">({{ $sched->slotDosage() }})</span>
+                                            <span class="text-xs text-slate-600">({{ $sched->dosage }})</span>
                                             <span class="text-xs font-semibold text-kanivu-700">{{ $sched->mealRelationLabel() }}</span>
                                         </div>
                                         <p class="text-[11px] text-slate-500 mt-1">

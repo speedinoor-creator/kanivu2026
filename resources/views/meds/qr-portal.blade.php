@@ -40,7 +40,12 @@
                  };
                  this.slots = presetTimes[n].map(time => ({ time, dosage: '' }));
              },
-             addTime() { if (this.slots.length < 8) this.slots.push({ time: '12:00', dosage: '' }); },
+             addTime() {
+                 if (this.slots.length < 8) {
+                     const previousSlot = this.slots[this.slots.length - 1];
+                     this.slots.push({ time: previousSlot.time, dosage: previousSlot.dosage });
+                 }
+             },
              removeTime(i) { if (this.slots.length > 1) this.slots.splice(i, 1); }
          }"
          class="bg-white rounded-2xl border border-emerald-200 p-5">
@@ -111,7 +116,7 @@
                             </label>
                             <label class="min-w-0">
                                 <span class="mb-1 block text-[10px] font-bold text-slate-500">Dosage *</span>
-                                <input type="text" :name="'slot_dosages[' + idx + ']'" x-model="slot.dosage" required maxlength="80" placeholder="1, 1/2, 0.5, 5ml" class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+                                <input type="text" :name="'dosages[' + idx + ']'" x-model="slot.dosage" required maxlength="80" placeholder="1, 1/2, 0.5, 5ml" class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
                             </label>
                             <label class="min-w-0">
                                 <span class="mb-1 block text-[10px] font-bold text-slate-500">Food Relation *</span>
@@ -161,7 +166,7 @@
                         @endif
                     </div>
                     <h3 class="text-base font-extrabold text-slate-900">{{ $sched->resident->full_name }}</h3>
-                    <p class="text-sm font-bold text-emerald-800">{{ $sched->medicine_name }} — {{ $sched->slotDosage() }}</p>
+                    <p class="text-sm font-bold text-emerald-800">{{ $sched->medicine_name }} — {{ $sched->dosage }}</p>
                     @if ($sched->resident->allergies && strtolower($sched->resident->allergies) !== 'none known')
                         <p class="text-xs font-bold text-rose-700">Allergy Alert: {{ $sched->resident->allergies }}</p>
                     @endif
@@ -216,7 +221,7 @@
                             <span class="text-xs font-semibold text-kanivu-700">{{ $sched->mealRelationLabel() }}</span>
                             <span class="text-xs text-slate-500">&bull; {{ $sched->resident->full_name }} ({{ $sched->resident->room_number ?? 'Ward' }})</span>
                         </div>
-                        <p class="text-sm font-bold text-slate-900">{{ $sched->medicine_name }} <span class="font-normal text-slate-600">({{ $sched->slotDosage() }})</span></p>
+                        <p class="text-sm font-bold text-slate-900">{{ $sched->medicine_name }} <span class="font-normal text-slate-600">({{ $sched->dosage }})</span></p>
                         @if ($log)
                             <p class="text-xs font-semibold {{ $log->status === 'given' ? 'text-emerald-700' : 'text-rose-700' }}">
                                 {{ strtoupper($log->status) }} at {{ $log->administered_at?->format('h:i A') }}

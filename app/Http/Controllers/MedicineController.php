@@ -176,8 +176,8 @@ class MedicineController extends Controller
             'medicine_name' => ['required', 'string', 'max:150'],
             'administration_times' => ['required', 'array', 'list', 'min:1', 'max:8'],
             'administration_times.*' => ['required', 'date_format:H:i', 'distinct'],
-            'slot_dosages' => ['required', 'array', 'list', 'min:1', 'max:8', 'size:'.count((array) $request->input('administration_times', []))],
-            'slot_dosages.*' => ['required', 'string', 'max:80'],
+            'dosages' => ['required', 'array', 'list', 'min:1', 'max:8', 'size:'.count((array) $request->input('administration_times', []))],
+            'dosages.*' => ['required', 'string', 'max:80'],
             'meal_relation' => ['required', 'in:'.implode(',', array_keys(MedicineSchedule::MEAL_RELATIONS))],
             'frequency' => ['nullable', "in:{$frequencyKeys}"],
             'days_of_week' => ['nullable', 'required_if:frequency,weekly', 'array', 'min:1'],
@@ -200,7 +200,7 @@ class MedicineController extends Controller
             ->values()
             ->map(fn (string $time, int $index): array => [
                 'time' => $time,
-                'dosage' => $validated['slot_dosages'][$index],
+                'dosage' => $validated['dosages'][$index],
             ])
             ->sortBy('time')
             ->values();
@@ -211,7 +211,6 @@ class MedicineController extends Controller
                     'resident_id' => $validated['resident_id'],
                     'medicine_name' => $validated['medicine_name'],
                     'dosage' => $slot['dosage'],
-                    'slot_dosage' => $slot['dosage'],
                     'administration_time' => $slot['time'].':00',
                     'meal_relation' => $validated['meal_relation'],
                     'frequency' => $frequency,
@@ -245,7 +244,7 @@ class MedicineController extends Controller
 
         $validated = $request->validate([
             'medicine_name' => ['required', 'string', 'max:150'],
-            'slot_dosage' => ['required', 'string', 'max:80'],
+            'dosage' => ['required', 'string', 'max:80'],
             'administration_time' => ['required', 'date_format:H:i'],
             'meal_relation' => ['required', 'in:'.implode(',', array_keys(MedicineSchedule::MEAL_RELATIONS))],
             'frequency' => ['nullable', "in:{$frequencyKeys}"],
@@ -261,8 +260,7 @@ class MedicineController extends Controller
 
         $schedule->update([
             'medicine_name' => $validated['medicine_name'],
-            'dosage' => $validated['slot_dosage'],
-            'slot_dosage' => $validated['slot_dosage'],
+            'dosage' => $validated['dosage'],
             'administration_time' => $validated['administration_time'].':00',
             'meal_relation' => $validated['meal_relation'],
             'frequency' => $frequency,
