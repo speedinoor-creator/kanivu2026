@@ -212,6 +212,33 @@ class ResidentDirectoryTest extends TestCase
         $this->assertSame('0.5', $morningSchedule->fresh()->dosage);
     }
 
+    public function test_save_and_add_more_reopens_a_clean_schedule_form_for_the_same_resident(): void
+    {
+        $this->signIn();
+        $resident = $this->addResident('Repeat schedule resident', 'West');
+        $residentUrl = route('meds.index', ['resident_id' => $resident->id]);
+
+        $this->post(route('meds.schedules.store'), [
+            'resident_id' => $resident->id,
+            'medicine_name' => 'First medicine',
+            'administration_times' => ['08:00'],
+            'dosages' => ['1'],
+            'meal_relations' => ['before_food'],
+            'start_date' => today()->toDateString(),
+            'action' => 'save_and_add_more',
+        ])->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'Daily schedule saved for First medicine (1 time slot). Ready to add another medicine for this resident.')
+            ->assertRedirect($residentUrl.'#add-schedule');
+
+        $this->assertDatabaseHas('medicine_schedules', [
+            'resident_id' => $resident->id,
+            'medicine_name' => 'First medicine',
+        ]);
+        $this->get($residentUrl)->assertOk()
+            ->assertSee('value="'.$resident->id.'" selected', false)
+            ->assertSee('name="medicine_name" value=""', false);
+    }
+
     public function test_dose_corrections_reuse_the_daily_log_and_repeated_clicks_preserve_the_time(): void
     {
         $this->travelTo(today()->setTime(9, 0));

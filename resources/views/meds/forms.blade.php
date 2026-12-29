@@ -332,9 +332,10 @@
                 <textarea id="meds-instructions" name="instructions" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">{{ old('instructions') }}</textarea>
             </div>
         </div>
-        <footer class="sticky bottom-0 flex items-center justify-end gap-3 border-t border-slate-200 bg-white px-5 py-4 text-sm font-bold">
+        <footer class="sticky bottom-0 flex flex-wrap items-center justify-end gap-3 border-t border-slate-200 bg-white px-5 py-4 text-sm font-bold">
             <button type="button" @click="$refs.schedule.close()" class="cursor-pointer rounded-xl px-4 py-2.5 text-slate-700 hover:bg-slate-100">Cancel</button>
             <button type="submit" class="cursor-pointer rounded-xl bg-kanivu-700 px-5 py-2.5 text-white hover:bg-kanivu-900">Save Schedule</button>
+            <button type="submit" name="action" value="save_and_add_more" class="cursor-pointer rounded-xl border border-kanivu-200 bg-white px-5 py-2.5 text-kanivu-700 hover:bg-kanivu-50">Save &amp; Add More</button>
         </footer>
     </form>
 </dialog>

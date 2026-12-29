@@ -231,14 +231,22 @@ class MedicineController extends Controller
 
         $slotCount = $slots->count();
         $freqText = ucfirst($frequency);
-
-        return back()->with('open_resident', (int) $validated['resident_id'])->with('status', sprintf(
+        $successMessage = sprintf(
             '%s schedule saved for %s (%d time slot%s).',
             $freqText,
             $validated['medicine_name'],
             $slotCount,
             $slotCount === 1 ? '' : 's'
-        ));
+        );
+
+        if ($request->input('action') === 'save_and_add_more') {
+            $residentId = (int) $validated['resident_id'];
+
+            return redirect()->to(route('meds.index', ['resident_id' => $residentId]).'#add-schedule')
+                ->with('status', $successMessage.' Ready to add another medicine for this resident.');
+        }
+
+        return back()->with('open_resident', (int) $validated['resident_id'])->with('status', $successMessage);
     }
 
     public function updateSchedule(Request $request, MedicineSchedule $schedule): RedirectResponse
