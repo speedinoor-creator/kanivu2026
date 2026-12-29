@@ -166,7 +166,15 @@
                         </span>
                         <span class="col-start-2 row-start-2 text-xs font-bold text-kanivu-700 @2xl:col-auto @2xl:row-auto">{{ $resident->medicineSchedules->count() }} {{ Str::plural('schedule', $resident->medicineSchedules->count()) }}</span>
                         @can('manage-meds')
-                            <button type="button" @click.stop="editResident(@js($editResidentForm))" aria-label="Edit {{ $resident->full_name }}" class="col-start-3 row-span-2 row-start-1 cursor-pointer rounded-lg border border-kanivu-200 px-3 py-1 text-xs font-bold text-kanivu-700 hover:bg-kanivu-50 @2xl:col-auto @2xl:row-auto">Edit</button>
+                            <div class="col-start-3 row-span-2 row-start-1 flex flex-wrap items-center justify-end gap-1 @2xl:col-auto @2xl:row-auto">
+                                <button type="button" @click.stop="editResident(@js($editResidentForm))" aria-label="Edit {{ $resident->full_name }}" class="cursor-pointer rounded-lg border border-kanivu-200 px-2.5 py-1 text-xs font-bold text-kanivu-700 hover:bg-kanivu-50">Edit</button>
+                                @if ($resident->is_active)
+                                    <a href="{{ route('meds.index', ['resident_id' => $resident->id]) }}#add-schedule" @click.stop="true"
+                                       aria-label="Add medicine for {{ $resident->full_name }}" class="rounded-lg bg-kanivu-700 px-2.5 py-1 text-xs font-bold text-white hover:bg-kanivu-900">Add Medicine</a>
+                                @else
+                                    <span aria-disabled="true" title="Reactivate this resident before adding medicine" class="cursor-not-allowed rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-400">Add Medicine</span>
+                                @endif
+                            </div>
                         @endcan
                         <svg class="col-start-4 row-span-2 row-start-1 size-4 text-slate-500 transition-transform group-open:rotate-180 @2xl:col-auto @2xl:row-auto" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                     </summary>

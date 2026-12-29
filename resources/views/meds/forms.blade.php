@@ -228,7 +228,7 @@
                 <select id="meds-resident_id" name="resident_id" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
                     <option value="">Choose a resident</option>
                     @foreach ($activeResidents as $res)
-                        <option value="{{ $res->id }}" @selected((string) old('resident_id') === (string) $res->id)>{{ filled($res->application_number) ? $res->application_number.' - ' : '' }}{{ $res->full_name }} ({{ $res->room_number ?? 'Resident' }})</option>
+                        <option value="{{ $res->id }}" @selected((string) old('resident_id', request()->query('resident_id')) === (string) $res->id)>{{ filled($res->application_number) ? $res->application_number.' - ' : '' }}{{ $res->full_name }} ({{ $res->room_number ?? 'Resident' }})</option>
                     @endforeach
                 </select>
             </div>

@@ -33,6 +33,19 @@ class ResidentDirectoryTest extends TestCase
         return Resident::where('full_name', $name)->firstOrFail();
     }
 
+    public function test_add_medicine_action_links_to_schedule_form_with_the_resident_selected(): void
+    {
+        $this->signIn();
+        $resident = $this->addResident('Schedule Target', 'Room 12');
+        $residentListUrl = route('meds.index', ['resident_id' => $resident->id]);
+
+        $this->get($residentListUrl)
+            ->assertOk()
+            ->assertSee($residentListUrl.'#add-schedule')
+            ->assertSee('value="'.$resident->id.'" selected', false)
+            ->assertSee('aria-label="Edit '.$resident->full_name.'"', false);
+    }
+
     public function test_application_details_and_photo_are_saved_and_shown_in_the_directory(): void
     {
         $this->signIn();
