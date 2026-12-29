@@ -167,7 +167,7 @@ class KanivuTrustApplicationTest extends TestCase
         $this->actingAs($staff)->post('/food/sponsorships', [
             'booking_type' => 'range',
             'sponsorship_date' => '2026-12-01',
-            'end_date' => '2026-12-05',
+            'repeat_count' => 5,
             'meal_type' => 'lunch',
             'donor_name' => 'Range Donor Family',
             'donor_phone' => '+91 94470 00001',
@@ -188,8 +188,8 @@ class KanivuTrustApplicationTest extends TestCase
         $this->actingAs($staff)->post('/food/sponsorships', [
             'booking_type' => 'weekly_pattern',
             'sponsorship_date' => '2026-12-01',
-            'end_date' => '2026-12-31',
-            'repeat_weekday' => 'sun',
+            'repeat_count' => 4,
+            'repeat_weekdays' => ['sun'],
             'meal_type' => 'breakfast',
             'donor_name' => 'Sunday Annadanam Donor',
             'donor_phone' => '+91 94470 00002',

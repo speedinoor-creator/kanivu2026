@@ -36,9 +36,11 @@ class FoodSponsorship extends Model
     public const MAX_BOOKINGS = 366;
 
     public const BOOKING_TYPES = [
-        'single' => 'Single Day',
-        'range' => 'Every day in a date range',
-        'weekly_pattern' => 'Weekly on selected days',
+        'single' => 'Single',
+        'weekly_pattern' => 'Weekly',
+        'monthly' => 'Monthly',
+        'yearly' => 'Yearly',
+        'range' => 'Date Range (Days)',
     ];
 
     public const WEEKDAYS = [

@@ -13,6 +13,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -172,46 +173,77 @@ class FoodSponsorshipController extends Controller
 
         $validated = $request->validate([
             'booking_type' => ['nullable', "in:{$bookingTypeKeys}"],
-            'end_date' => ['exclude_unless:booking_type,range,weekly_pattern', 'required', 'date_format:Y-m-d', 'after_or_equal:sponsorship_date'],
-            'repeat_weekdays' => ['exclude_unless:booking_type,weekly_pattern', 'required', 'array', 'list', 'max:7'],
+            'repeat_count' => ['exclude_unless:booking_type,weekly_pattern,monthly,yearly,range', 'required', 'integer', 'min:1', 'max:'.FoodSponsorship::MAX_BOOKINGS],
+            'repeat_weekdays' => ['exclude_unless:booking_type,weekly_pattern', 'required', 'array', 'list', 'min:1', 'max:7'],
             'repeat_weekdays.*' => ['required', 'string', 'distinct', "in:{$weekdayKeys}"],
+            'repeat_days' => ['exclude_unless:booking_type,monthly', 'required', 'array', 'list', 'min:1', 'max:31'],
+            'repeat_days.*' => ['required', 'integer', 'distinct', 'between:1,31'],
             ...$this->sponsorshipRules(),
         ], [
             'repeat_weekdays.required' => 'Select at least one day of the week.',
             'repeat_weekdays.*.distinct' => 'Select each weekday only once.',
             'repeat_weekdays.*.in' => 'Select a valid day of the week.',
+            'repeat_days.required' => 'Select at least one calendar day.',
+            'repeat_days.*.distinct' => 'Select each calendar day only once.',
+            'repeat_days.*.between' => 'Choose calendar days from 1 to 31.',
+            'repeat_count.required' => 'Enter how many weeks, months, years, or days to book.',
+            'repeat_count.min' => 'The repeat count must be at least 1.',
         ]);
 
         $bookingType = $validated['booking_type'] ?? 'single';
         $startDate = Carbon::parse($validated['sponsorship_date'])->startOfDay();
-        $endDate = ! empty($validated['end_date'])
-            ? Carbon::parse($validated['end_date'])->startOfDay()
-            : $startDate->copy();
-
         $dates = $this->resolveBookingDates(
             $bookingType,
             $startDate,
-            $endDate,
-            $validated['repeat_weekdays'] ?? []
+            (int) ($validated['repeat_count'] ?? 1),
+            $validated['repeat_weekdays'] ?? [],
+            $validated['repeat_days'] ?? []
         );
 
         if (empty($dates)) {
+            $errorKey = $bookingType === 'monthly' ? 'repeat_days' : 'repeat_weekdays';
+            $errorMessage = $bookingType === 'monthly'
+                ? 'None of the selected calendar days exist on or after the start date in this period.'
+                : 'No dates matched the selected weekday rule.';
+
             return back()
                 ->withInput()
-                ->withErrors(['repeat_weekdays' => 'None of the selected weekdays fall within this date range.']);
+                ->withErrors([$errorKey => $errorMessage]);
         }
 
         if (count($dates) > FoodSponsorship::MAX_BOOKINGS) {
             return back()
                 ->withInput()
-                ->withErrors(['end_date' => 'Book up to '.FoodSponsorship::MAX_BOOKINGS.' dates at once. Please shorten the date range.']);
+                ->withErrors(['repeat_count' => 'A booking can include up to '.FoodSponsorship::MAX_BOOKINGS.' dates. Reduce the repeat count or selected days.']);
         }
 
         $batchGroupId = count($dates) > 1 ? (string) Str::uuid() : null;
         $amountPaise = Money::toPaise($validated['amount_rupees'] ?? '0');
         $reminderSchedule = $this->reminderScheduleFrom($validated);
+        $dateStrings = array_map(fn (Carbon $date): string => $date->toDateString(), $dates);
 
-        DB::transaction(function () use ($dates, $validated, $bookingType, $batchGroupId, $amountPaise, $reminderSchedule, $request): void {
+        DB::transaction(function () use ($dates, $dateStrings, $validated, $bookingType, $batchGroupId, $amountPaise, $reminderSchedule, $request): void {
+            $conflictingDates = FoodSponsorship::query()
+                ->whereIn('sponsorship_date', $dateStrings)
+                ->where('meal_type', $validated['meal_type'])
+                ->where('status', '!=', 'cancelled')
+                ->orderBy('sponsorship_date')
+                ->lockForUpdate()
+                ->pluck('sponsorship_date')
+                ->map(fn ($date): string => Carbon::parse($date)->toDateString())
+                ->unique()
+                ->values();
+
+            if ($conflictingDates->isNotEmpty()) {
+                $datesList = $conflictingDates
+                    ->map(fn ($date): string => Carbon::parse($date)->format('d M Y'))
+                    ->implode(', ');
+
+                throw ValidationException::withMessages([
+                    'sponsorship_date' => "The selected meal slot is already booked on: {$datesList}. Choose a different date or meal slot.",
+                ]);
+            }
+
             foreach ($dates as $idx => $date) {
                 $isAnchor = $idx === 0;
 
@@ -767,26 +799,79 @@ class FoodSponsorshipController extends Controller
 
     /**
      * @param  list<string>  $repeatWeekdays
+     * @param  list<int|string>  $repeatDays
      * @return list<Carbon>
      */
-    private function resolveBookingDates(string $bookingType, Carbon $startDate, Carbon $endDate, array $repeatWeekdays): array
+    private function resolveBookingDates(
+        string $bookingType,
+        Carbon $startDate,
+        int $repeatCount,
+        array $repeatWeekdays,
+        array $repeatDays
+    ): array
     {
         if ($bookingType === 'single') {
             return [$startDate->copy()];
         }
 
         $dates = [];
-        $cursor = $startDate->copy();
-        while ($cursor->lte($endDate)) {
-            if ($bookingType === 'range' || in_array(strtolower($cursor->format('D')), $repeatWeekdays, true)) {
-                $dates[] = $cursor->copy();
-            }
-            $cursor->addDay();
 
-            // Hard safety ceiling so invalid long ranges cannot loop excessively
-            if (count($dates) > FoodSponsorship::MAX_BOOKINGS) {
-                break;
+        if ($bookingType === 'range') {
+            for ($offset = 0; $offset < $repeatCount; $offset++) {
+                $dates[] = $startDate->copy()->addDays($offset);
             }
+
+            return $dates;
+        }
+
+        if ($bookingType === 'weekly_pattern') {
+            $cursor = $startDate->copy();
+            $daysToCheck = $repeatCount * 7;
+
+            for ($offset = 0; $offset < $daysToCheck; $offset++) {
+                if (in_array(strtolower($cursor->format('D')), $repeatWeekdays, true)) {
+                    $dates[] = $cursor->copy();
+                }
+                $cursor->addDay();
+            }
+
+            return $dates;
+        }
+
+        if ($bookingType === 'monthly') {
+            $firstMonth = $startDate->copy()->startOfMonth();
+            for ($offset = 0; $offset < $repeatCount; $offset++) {
+                $month = $firstMonth->copy()->addMonthsNoOverflow($offset);
+
+                foreach ($repeatDays as $selectedDay) {
+                    $day = (int) $selectedDay;
+                    if ($day > $month->daysInMonth) {
+                        continue;
+                    }
+
+                    $date = $month->copy()->day($day);
+                    if ($date->gte($startDate)) {
+                        $dates[] = $date;
+                    }
+                }
+            }
+
+            usort($dates, fn (Carbon $left, Carbon $right): int => $left->getTimestamp() <=> $right->getTimestamp());
+
+            return $dates;
+        }
+
+        if ($bookingType === 'yearly') {
+            for ($offset = 0; $offset < $repeatCount; $offset++) {
+                $yearMonth = $startDate->copy()->startOfMonth()->setYear($startDate->year + $offset);
+                $day = $startDate->day;
+
+                if ($day <= $yearMonth->daysInMonth) {
+                    $dates[] = $yearMonth->copy()->day($day);
+                }
+            }
+
+            return $dates;
         }
 
         return $dates;

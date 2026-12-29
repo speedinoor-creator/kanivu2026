@@ -79,7 +79,7 @@ class FoodCalendarTest extends TestCase
     {
         $this->actingAs($this->member())->from(route('food.index'))->post(route('food.sponsorships.store'), [
             'booking_type' => 'weekly_pattern',
-            'end_date' => '2026-12-31',
+            'repeat_count' => 5,
         ] + $this->booking())->assertSessionHasErrors('repeat_weekdays');
 
         $this->withCookie(session()->getName(), session()->getId())->get(route('food.index'))->assertOk()
@@ -100,7 +100,7 @@ class FoodCalendarTest extends TestCase
         $this->travelTo(Carbon::parse('2026-12-01'));
         $creator = $this->member();
         $this->actingAs($creator)->post(route('food.sponsorships.store'), [
-            'booking_type' => 'range', 'end_date' => '2026-12-25', 'reminder_frequency' => 'monthly',
+            'booking_type' => 'range', 'repeat_count' => 2, 'reminder_frequency' => 'monthly',
             'reminder_start_date' => '2026-12-24', 'reminder_end_date' => '2027-02-24',
             'recurrence_day' => 24,
         ] + $this->booking())->assertSessionHasNoErrors();
@@ -273,8 +273,8 @@ class FoodCalendarTest extends TestCase
     public function test_a_weekly_booking_can_cover_two_days_per_week_across_months(): void
     {
         $this->actingAs($this->member())->post(route('food.sponsorships.store'), [
-            'booking_type' => 'weekly_pattern', 'repeat_weekdays' => ['mon', 'thu'],
-            'sponsorship_date' => '2026-12-28', 'end_date' => '2027-01-07',
+            'booking_type' => 'weekly_pattern', 'repeat_weekdays' => ['mon', 'thu'], 'repeat_count' => 2,
+            'sponsorship_date' => '2026-12-28',
             'reminder_frequency' => 'yearly',
             'reminder_start_date' => '2027-01-01', 'reminder_end_date' => '2027-12-31',
             'recurrence_month' => 1, 'recurrence_day' => 1,
@@ -295,12 +295,74 @@ class FoodCalendarTest extends TestCase
             ->assertSee('View donors for 7 January 2027, 1 booking');
     }
 
+    public function test_monthly_bookings_skip_unavailable_days_and_dates_before_the_start_date(): void
+    {
+        $this->actingAs($this->member())->post(route('food.sponsorships.store'), [
+            'booking_type' => 'monthly',
+            'sponsorship_date' => '2027-01-31',
+            'repeat_count' => 3,
+            'repeat_days' => ['30', '31'],
+            'meal_type' => 'dinner',
+        ] + $this->booking())->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            ['2027-01-31', '2027-03-30', '2027-03-31'],
+            FoodSponsorship::orderBy('sponsorship_date')->pluck('sponsorship_date')
+                ->map(fn ($date): string => Carbon::parse($date)->toDateString())->all()
+        );
+    }
+
+    public function test_yearly_bookings_skip_february_29_in_non_leap_years(): void
+    {
+        $this->actingAs($this->member())->post(route('food.sponsorships.store'), [
+            'booking_type' => 'yearly',
+            'sponsorship_date' => '2024-02-29',
+            'repeat_count' => 5,
+        ] + $this->booking())->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            ['2024-02-29', '2028-02-29'],
+            FoodSponsorship::orderBy('sponsorship_date')->pluck('sponsorship_date')
+                ->map(fn ($date): string => Carbon::parse($date)->toDateString())->all()
+        );
+    }
+
+    public function test_booking_conflicts_return_all_conflicting_dates_without_partial_inserts(): void
+    {
+        $this->actingAs($this->member());
+        foreach (['2026-12-25', '2026-12-27'] as $date) {
+            FoodSponsorship::create([
+                'sponsorship_date' => $date,
+                'meal_type' => 'breakfast',
+                'donor_name' => 'Existing sponsor',
+                'donor_phone' => '5555551111',
+                'occasion' => 'other',
+                'amount_paise' => 100000,
+                'status' => 'confirmed',
+                'booking_type' => 'single',
+            ]);
+        }
+
+        $this->from(route('food.index'))->post(route('food.sponsorships.store'), [
+            'booking_type' => 'range',
+            'sponsorship_date' => '2026-12-24',
+            'repeat_count' => 4,
+            'meal_type' => 'breakfast',
+        ] + $this->booking())->assertSessionHasErrors([
+            'sponsorship_date' => 'The selected meal slot is already booked on: 25 Dec 2026, 27 Dec 2026. Choose a different date or meal slot.',
+        ]);
+
+        $this->assertDatabaseCount('food_sponsorships', 2);
+    }
+
     public function test_the_qr_form_can_book_all_sundays_in_a_year_with_one_reminder_schedule(): void
     {
-        $this->actingAs($this->member())->get('/qr/food')->assertOk()->assertSee('Full year')->assertSee('repeat_weekdays[]');
+        $this->actingAs($this->member())->get('/qr/food')->assertOk()
+            ->assertSee('Number of Weeks')->assertSee('repeat_weekdays[]')->assertSee('repeat_days[]')
+            ->assertDontSee('name="end_date"', false);
         $this->post(route('qr.food.sponsorships.store'), [
-            'booking_type' => 'weekly_pattern', 'repeat_weekdays' => ['sun'],
-            'sponsorship_date' => '2027-01-01', 'end_date' => '2027-12-31',
+            'booking_type' => 'weekly_pattern', 'repeat_weekdays' => ['sun'], 'repeat_count' => 52,
+            'sponsorship_date' => '2027-01-01',
             'reminder_frequency' => 'yearly',
             'reminder_start_date' => '2027-01-01', 'reminder_end_date' => '2027-12-31',
             'recurrence_month' => 1, 'recurrence_day' => 1,
@@ -319,10 +381,10 @@ class FoodCalendarTest extends TestCase
     public function test_a_full_month_remains_on_the_calendar_while_the_table_is_filtered_sorted_and_paginated(): void
     {
         $this->actingAs($this->member())->post(route('food.sponsorships.store'), [
-            'booking_type' => 'range', 'sponsorship_date' => '2028-02-01', 'end_date' => '2028-02-29',
+            'booking_type' => 'range', 'sponsorship_date' => '2028-02-01', 'repeat_count' => 29,
         ] + $this->booking())->assertSessionHasNoErrors();
         $this->post(route('food.sponsorships.store'), [
-            'sponsorship_date' => '2028-02-01', 'donor_name' => 'Another sponsor', 'amount_rupees' => '4000',
+            'sponsorship_date' => '2028-02-01', 'meal_type' => 'lunch', 'donor_name' => 'Another sponsor', 'amount_rupees' => '4000',
             'donor_phone' => '4444444444',
         ] + $this->booking())->assertSessionHasNoErrors();
 
@@ -349,9 +411,9 @@ class FoodCalendarTest extends TestCase
             'missing weekdays' => [[], 'repeat_weekdays'],
             'duplicate weekday' => [['repeat_weekdays' => ['thu', 'thu']], 'repeat_weekdays.0'],
             'unknown weekday' => [['repeat_weekdays' => ['abc']], 'repeat_weekdays.0'],
-            'no matches' => [['repeat_weekdays' => ['mon']], 'repeat_weekdays'],
-            'reversed dates' => [['end_date' => '2026-12-23', 'repeat_weekdays' => ['thu']], 'end_date'],
-            'too many bookings' => [['booking_type' => 'range', 'end_date' => '2028-01-01'], 'end_date'],
+            'no valid monthly dates' => [['booking_type' => 'monthly', 'repeat_count' => '1', 'repeat_days' => ['30', '31'], 'sponsorship_date' => '2026-02-01'], 'repeat_days'],
+            'zero repeat count' => [['repeat_count' => '0'], 'repeat_count'],
+            'too many bookings' => [['repeat_count' => '366', 'repeat_weekdays' => ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']], 'repeat_count'],
         ];
     }
 
@@ -360,7 +422,7 @@ class FoodCalendarTest extends TestCase
     public function test_an_invalid_schedule_does_not_save_partial_bookings(array $input, string $field): void
     {
         $this->actingAs($this->member())->post(route('food.sponsorships.store'), $input + [
-            'booking_type' => 'weekly_pattern', 'end_date' => '2026-12-25',
+            'booking_type' => 'weekly_pattern', 'repeat_count' => 1,
         ] + $this->booking())->assertSessionHasErrors($field);
         $this->assertDatabaseCount('food_sponsorships', 0);
     }

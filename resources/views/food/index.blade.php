@@ -89,7 +89,7 @@
                                         <div class="text-xs text-amber-700 font-semibold">{{ $sp->mealTypeLabel() }}</div>
                                         @if (($sp->booking_type ?? 'single') !== 'single')
                                             <span class="inline-block mt-1 px-2 py-0.5 rounded bg-kanivu-50 text-kanivu-700 text-[10px] font-bold">
-                                                {{ $sp->booking_type === 'weekly_pattern' ? 'Weekly Series' : 'Range / Month' }}
+                                                {{ $sp->bookingTypeLabel() }}
                                             </span>
                                         @endif
                                     </td>
