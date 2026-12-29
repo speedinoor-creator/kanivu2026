@@ -163,6 +163,7 @@ class ResidentDirectoryTest extends TestCase
     {
         $this->signIn();
         $resident = $this->addResident('Sample resident', 'East');
+        $resident->update(['application_number' => 'REG-100']);
         $this->post(route('meds.schedules.store'), [
             '_error_bag' => 'schedule', 'resident_id' => $resident->id, 'medicine_name' => 'Test item',
             'administration_times' => ['08:00', '18:30'],
@@ -180,6 +181,8 @@ class ResidentDirectoryTest extends TestCase
             $resident->medicineSchedules()->orderBy('administration_time')->pluck('meal_relation')->all()
         );
         $this->get(route('meds.index'))->assertOk()->assertSee('<details class="group" open', false)
+            ->assertSee('Reg. No. REG-100')->assertSee('REG-100 - Sample resident (East)')
+            ->assertSee('REG-100 - Sample resident')
             ->assertSee('2 schedules')->assertSee('Test item')->assertSee('1')->assertSee('1/2');
 
         $morningSchedule = $resident->medicineSchedules()->orderBy('administration_time')->firstOrFail();
@@ -197,6 +200,7 @@ class ResidentDirectoryTest extends TestCase
         $this->travelTo(today()->setTime(9, 0));
         $this->signIn();
         $resident = $this->addResident('Sample resident', 'East');
+        $resident->update(['application_number' => 'REG-200']);
         $this->post(route('meds.schedules.store'), [
             'resident_id' => $resident->id, 'medicine_name' => 'Test item',
             'administration_times' => ['09:00'], 'dosages' => ['Test dose'], 'meal_relations' => ['after_food'],
@@ -215,7 +219,10 @@ class ResidentDirectoryTest extends TestCase
 
         $this->post($qrLog, ['status' => 'skipped'])->assertRedirect();
         $this->assertSame('skipped', $log->refresh()->status);
-        $this->get(route('qr.meds'))->assertOk()->assertSee('SKIPPED at 09:05 AM');
+        $this->get(route('qr.meds'))->assertOk()
+            ->assertSee('REG-200 - Sample resident (East)')
+            ->assertSee('REG-200 - Sample resident')
+            ->assertSee('SKIPPED at 09:05 AM');
 
         $this->post(route('meds.schedules.log', $schedule), ['status' => 'given'])->assertRedirect();
         $this->assertSame('given', $log->refresh()->status);

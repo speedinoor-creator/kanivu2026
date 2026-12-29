@@ -148,6 +148,9 @@
                                 @endif
                                 <span>
                                     <span class="block text-sm font-extrabold text-slate-900 sm:text-base">{{ $resident->full_name }}</span>
+                                    @if (filled($resident->application_number))
+                                        <span class="mt-0.5 block text-xs font-semibold text-kanivu-700">Reg. No. {{ $resident->application_number }}</span>
+                                    @endif
                                     @if ($resident->name_ml)
                                         <span class="block text-xs text-slate-600">{{ $resident->name_ml }}</span>
                                     @endif
@@ -225,6 +228,7 @@
                                 <div class="rounded-xl bg-slate-50 border border-slate-200 p-3 flex flex-col @3xl:flex-row @3xl:items-center @3xl:justify-between gap-3 {{ !$dueToday ? 'opacity-75' : '' }}">
                                     <div>
                                         <div class="flex flex-wrap items-center gap-2">
+                                            <span class="text-xs font-semibold text-slate-500">{{ filled($resident->application_number) ? $resident->application_number.' - ' : '' }}{{ $resident->full_name }}</span>
                                             <span class="text-xs font-extrabold bg-white border border-slate-200 px-2 py-0.5 rounded">{{ $sched->formattedTime() }}</span>
                                             <span class="text-[11px] font-bold px-2 py-0.5 rounded-full {{ ($sched->frequency ?? 'daily') === 'daily' ? 'bg-slate-200 text-slate-700' : (($sched->frequency ?? 'daily') === 'weekly' ? 'bg-kanivu-100 text-kanivu-800' : 'bg-amber-100 text-amber-800') }}">
                                                 {{ $sched->frequencyLabel() }}

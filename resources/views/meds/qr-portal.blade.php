@@ -60,7 +60,7 @@
                 <label class="block text-xs font-bold text-slate-600 mb-1">Resident *</label>
                 <select name="resident_id" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
                     @foreach ($activeResidents as $res)
-                        <option value="{{ $res->id }}">{{ $res->full_name }} ({{ $res->room_number ?? 'Resident' }})</option>
+                        <option value="{{ $res->id }}">{{ filled($res->application_number) ? $res->application_number.' - ' : '' }}{{ $res->full_name }} ({{ $res->room_number ?? 'Resident' }})</option>
                     @endforeach
                 </select>
             </div>
@@ -168,7 +168,7 @@
                             <span class="text-xs font-semibold text-slate-500">{{ $sched->resident->room_number }}</span>
                         @endif
                     </div>
-                    <h3 class="text-base font-extrabold text-slate-900">{{ $sched->resident->full_name }}</h3>
+                    <h3 class="text-base font-extrabold text-slate-900">{{ filled($sched->resident->application_number) ? $sched->resident->application_number.' - ' : '' }}{{ $sched->resident->full_name }}</h3>
                     <p class="text-sm font-bold text-emerald-800">{{ $sched->medicine_name }} — {{ $sched->dosage }}</p>
                     @if ($sched->resident->allergies && strtolower($sched->resident->allergies) !== 'none known')
                         <p class="text-xs font-bold text-rose-700">Allergy Alert: {{ $sched->resident->allergies }}</p>
@@ -222,7 +222,7 @@
                             <span class="text-xs font-extrabold text-slate-900 bg-slate-100 px-2.5 py-0.5 rounded-md">{{ $sched->formattedTime() }}</span>
                             <span class="text-[11px] font-bold px-2 py-0.5 rounded-full {{ ($sched->frequency ?? 'daily') === 'daily' ? 'bg-slate-100 text-slate-600' : (($sched->frequency ?? 'daily') === 'weekly' ? 'bg-kanivu-100 text-kanivu-800' : 'bg-amber-100 text-amber-800') }}">{{ $sched->frequencyLabel() }}</span>
                             <span class="text-xs font-semibold text-kanivu-700">{{ $sched->mealRelationLabel() }}</span>
-                            <span class="text-xs text-slate-500">&bull; {{ $sched->resident->full_name }} ({{ $sched->resident->room_number ?? 'Ward' }})</span>
+                            <span class="text-xs text-slate-500">&bull; {{ filled($sched->resident->application_number) ? $sched->resident->application_number.' - ' : '' }}{{ $sched->resident->full_name }} ({{ $sched->resident->room_number ?? 'Ward' }})</span>
                         </div>
                         <p class="text-sm font-bold text-slate-900">{{ $sched->medicine_name }} <span class="font-normal text-slate-600">({{ $sched->dosage }})</span></p>
                         @if ($log)

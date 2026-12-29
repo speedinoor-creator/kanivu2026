@@ -59,7 +59,7 @@ class MedicineController extends Controller
                 ->whereIn('resident_id', $residents->getCollection()->modelKeys())
                 ->get()->keyBy('medicine_schedule_id'),
             'activeResidents' => $request->user()->can('manage-meds')
-                ? Resident::active()->orderBy('full_name')->get(['id', 'full_name', 'room_number'])
+                ? Resident::active()->orderBy('full_name')->get(['id', 'full_name', 'room_number', 'application_number'])
                 : collect(),
             'genders' => Resident::GENDERS,
             'mealRelations' => MedicineSchedule::MEAL_RELATIONS,
