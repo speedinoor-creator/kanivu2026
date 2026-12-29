@@ -178,7 +178,8 @@ class MedicineController extends Controller
             'administration_times.*' => ['required', 'date_format:H:i', 'distinct'],
             'dosages' => ['required', 'array', 'list', 'min:1', 'max:8', 'size:'.count((array) $request->input('administration_times', []))],
             'dosages.*' => ['required', 'string', 'max:80'],
-            'meal_relation' => ['required', 'in:'.implode(',', array_keys(MedicineSchedule::MEAL_RELATIONS))],
+            'meal_relations' => ['required', 'array', 'list', 'min:1', 'max:8', 'size:'.count((array) $request->input('administration_times', []))],
+            'meal_relations.*' => ['required', 'in:'.implode(',', array_keys(MedicineSchedule::MEAL_RELATIONS))],
             'frequency' => ['nullable', "in:{$frequencyKeys}"],
             'days_of_week' => ['nullable', 'required_if:frequency,weekly', 'array', 'min:1'],
             'days_of_week.*' => ["in:{$weekdayKeys}"],
@@ -186,6 +187,8 @@ class MedicineController extends Controller
             'start_date' => ['required', 'date'],
             'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             'instructions' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'administration_times.*.distinct' => 'Each schedule slot must have a different time. You cannot add the same medicine twice at the same time.',
         ]);
 
         $frequency = $validated['frequency'] ?? 'daily';
@@ -201,6 +204,7 @@ class MedicineController extends Controller
             ->map(fn (string $time, int $index): array => [
                 'time' => $time,
                 'dosage' => $validated['dosages'][$index],
+                'meal_relation' => $validated['meal_relations'][$index],
             ])
             ->sortBy('time')
             ->values();
@@ -212,7 +216,7 @@ class MedicineController extends Controller
                     'medicine_name' => $validated['medicine_name'],
                     'dosage' => $slot['dosage'],
                     'administration_time' => $slot['time'].':00',
-                    'meal_relation' => $validated['meal_relation'],
+                    'meal_relation' => $slot['meal_relation'],
                     'frequency' => $frequency,
                     'days_of_week' => $daysOfWeek,
                     'day_of_month' => $dayOfMonth,

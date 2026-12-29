@@ -29,8 +29,7 @@
     <div x-show="showAddMedicine" x-transition
          x-data="{
              frequency: 'daily',
-             mealRelation: @js(old('meal_relation', 'before_food')),
-             slots: [{ time: '{{ $now->format('H:i') }}', dosage: '' }],
+             slots: [{ time: '{{ $now->format('H:i') }}', dosage: '', mealRelation: @js(old('meal_relations.0', 'before_food')) }],
              setPreset(n) {
                  const presetTimes = {
                      1: ['08:00'],
@@ -38,12 +37,17 @@
                      3: ['08:00', '13:30', '20:30'],
                      4: ['07:00', '12:00', '17:00', '21:30'],
                  };
-                 this.slots = presetTimes[n].map(time => ({ time, dosage: '' }));
+                 const mealRelation = this.slots[0]?.mealRelation ?? 'before_food';
+                 this.slots = presetTimes[n].map(time => ({ time, dosage: '', mealRelation }));
              },
              addTime() {
                  if (this.slots.length < 8) {
                      const previousSlot = this.slots[this.slots.length - 1];
-                     this.slots.push({ time: previousSlot.time, dosage: previousSlot.dosage });
+                     this.slots.push({
+                         time: previousSlot.time,
+                         dosage: previousSlot.dosage,
+                         mealRelation: previousSlot.mealRelation,
+                     });
                  }
              },
              removeTime(i) { if (this.slots.length > 1) this.slots.splice(i, 1); }
@@ -52,7 +56,6 @@
         <h2 class="font-extrabold text-slate-900 mb-3">Add New Medicine Schedule</h2>
         <form method="POST" action="{{ route('qr.meds.schedules.store') }}" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             @csrf
-            <input type="hidden" name="meal_relation" :value="mealRelation">
             <div>
                 <label class="block text-xs font-bold text-slate-600 mb-1">Resident *</label>
                 <select name="resident_id" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
@@ -120,7 +123,7 @@
                             </label>
                             <label class="min-w-0">
                                 <span class="mb-1 block text-[10px] font-bold text-slate-500">Food Relation *</span>
-                                <select x-model="mealRelation" required class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+                                <select :name="'meal_relations[' + idx + ']'" x-model="slot.mealRelation" required class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
                                     @foreach ($mealRelations as $key => $label)
                                         <option value="{{ $key }}">{{ $label }}</option>
                                     @endforeach

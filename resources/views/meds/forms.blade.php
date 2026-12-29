@@ -180,10 +180,10 @@
     <form action="{{ route('meds.schedules.store') }}" method="POST"
           x-data="{
               frequency: @js(old('frequency', 'daily')),
-              mealRelation: @js(old('meal_relation', 'before_food')),
               slots: @js(collect((array) old('administration_times', ['08:00']))->values()->map(fn ($time, $index) => [
                   'time' => $time,
                   'dosage' => old('dosages.' . $index, ''),
+                  'mealRelation' => old('meal_relations.' . $index, 'before_food'),
               ])->all()),
               setPreset(preset) {
                   const presetTimes = {
@@ -192,12 +192,17 @@
                       3: ['08:00', '13:30', '20:30'],
                       4: ['07:00', '12:00', '17:00', '21:30'],
                   };
-                  this.slots = presetTimes[preset].map(time => ({ time, dosage: '' }));
+                  const mealRelation = this.slots[0]?.mealRelation ?? 'before_food';
+                  this.slots = presetTimes[preset].map(time => ({ time, dosage: '', mealRelation }));
               },
               addTime() {
                   if (this.slots.length < 8) {
                       const previousSlot = this.slots[this.slots.length - 1];
-                      this.slots.push({ time: previousSlot.time, dosage: previousSlot.dosage });
+                      this.slots.push({
+                          time: previousSlot.time,
+                          dosage: previousSlot.dosage,
+                          mealRelation: previousSlot.mealRelation,
+                      });
                   }
               },
               removeTime(idx) {
@@ -206,7 +211,6 @@
           }">
         @csrf
         <input type="hidden" name="_error_bag" value="schedule">
-        <input type="hidden" name="meal_relation" :value="mealRelation">
         <header class="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
             <h2 id="schedule-title" class="text-lg font-extrabold">Add Medicine Schedule</h2>
             <button type="button" aria-label="Close" @click="$refs.schedule.close()" class="size-9 cursor-pointer rounded-full bg-slate-100 text-xl hover:bg-slate-200">&times;</button>
@@ -295,7 +299,7 @@
                         </label>
                         <label class="min-w-0">
                             <span class="mb-1 block text-[10px] font-bold text-slate-500">Food Relation *</span>
-                            <select x-model="mealRelation" required class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+                            <select :name="'meal_relations[' + idx + ']'" x-model="slot.mealRelation" required class="w-full min-w-0 rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
                                 @foreach ($mealRelations as $key => $label)
                                     <option value="{{ $key }}">{{ $label }}</option>
                                 @endforeach

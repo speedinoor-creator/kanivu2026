@@ -165,8 +165,8 @@ class ResidentDirectoryTest extends TestCase
         $resident = $this->addResident('Sample resident', 'East');
         $this->post(route('meds.schedules.store'), [
             '_error_bag' => 'schedule', 'resident_id' => $resident->id, 'medicine_name' => 'Test item',
-            'meal_relation' => 'after_food', 'administration_times' => ['08:00', '18:30'],
-            'dosages' => ['1', '1/2'],
+            'administration_times' => ['08:00', '18:30'],
+            'dosages' => ['1', '1/2'], 'meal_relations' => ['before_food', 'after_food'],
             'start_date' => '2026-01-01', 'frequency' => 'weekly', 'days_of_week' => ['mon', 'fri'],
         ])->assertSessionHasNoErrors()->assertSessionHas('open_resident', $resident->id)->assertRedirect();
 
@@ -174,6 +174,10 @@ class ResidentDirectoryTest extends TestCase
         $this->assertSame(
             ['1', '1/2'],
             $resident->medicineSchedules()->orderBy('administration_time')->pluck('dosage')->all()
+        );
+        $this->assertSame(
+            ['before_food', 'after_food'],
+            $resident->medicineSchedules()->orderBy('administration_time')->pluck('meal_relation')->all()
         );
         $this->get(route('meds.index'))->assertOk()->assertSee('<details class="group" open', false)
             ->assertSee('2 schedules')->assertSee('Test item')->assertSee('1')->assertSee('1/2');
@@ -195,7 +199,7 @@ class ResidentDirectoryTest extends TestCase
         $resident = $this->addResident('Sample resident', 'East');
         $this->post(route('meds.schedules.store'), [
             'resident_id' => $resident->id, 'medicine_name' => 'Test item',
-            'meal_relation' => 'after_food', 'administration_times' => ['09:00'], 'dosages' => ['Test dose'],
+            'administration_times' => ['09:00'], 'dosages' => ['Test dose'], 'meal_relations' => ['after_food'],
             'start_date' => today()->toDateString(),
         ])->assertSessionHasNoErrors();
 
@@ -236,10 +240,32 @@ class ResidentDirectoryTest extends TestCase
         $resident = $this->addResident('Example resident', 'North');
         $this->from(route('meds.index'))->post(route('meds.schedules.store'), [
             '_error_bag' => 'schedule', 'resident_id' => $resident->id, 'medicine_name' => 'Keep this item',
-            'administration_times' => ['08:00'], 'dosages' => [''],
+            'administration_times' => ['08:00'], 'dosages' => [''], 'meal_relations' => ['before_food'],
         ])->assertSessionHasErrorsIn('schedule', 'dosages.0');
         $this->withCookie(session()->getName(), session()->getId())->get(route('meds.index'))->assertOk()
             ->assertSeeInOrder(['id="add-schedule"', 'x-init="$nextTick(() => $el.showModal())"', 'value="Keep this item"'], false);
+        $this->assertDatabaseCount('medicine_schedules', 0);
+    }
+
+    public function test_duplicate_schedule_times_have_a_clear_validation_message(): void
+    {
+        $this->signIn();
+        $resident = $this->addResident('Duplicate time resident', 'East');
+
+        $this->from(route('meds.index'))->post(route('meds.schedules.store'), [
+            '_error_bag' => 'schedule',
+            'resident_id' => $resident->id,
+            'medicine_name' => 'Test item',
+            'administration_times' => ['08:00', '08:00'],
+            'dosages' => ['1', '1'],
+            'meal_relations' => ['before_food', 'after_food'],
+            'start_date' => today()->toDateString(),
+        ])->assertSessionHasErrorsIn('schedule', 'administration_times.1');
+
+        $this->assertSame(
+            'Each schedule slot must have a different time. You cannot add the same medicine twice at the same time.',
+            session('errors')->getBag('schedule')->first('administration_times.1')
+        );
         $this->assertDatabaseCount('medicine_schedules', 0);
     }
 }
