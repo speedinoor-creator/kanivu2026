@@ -6,7 +6,7 @@
 <header class="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
     <div>
         <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">Users &amp; Roles</h1>
-        <p class="mt-1 text-sm text-slate-600">Create roles with page permissions, then assign them to your team.</p>
+        <p class="mt-1 text-sm text-slate-600">Assign Administrator or custom roles created here. Administrator always has full access.</p>
     </div>
     @if ($rolesReady)
         <a href="{{ route('admin.roles.index') }}" class="inline-flex items-center gap-2 rounded-xl bg-kanivu-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-kanivu-900">

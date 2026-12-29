@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\GalleryItem;
+use App\Models\PortalRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -15,7 +16,9 @@ class GalleryEditorTest extends TestCase
 
     private function editor(): User
     {
-        return User::factory()->create(['username' => 'staff', 'role' => 'staff', 'is_active' => true]);
+        $role = PortalRole::factory()->create(['permissions' => ['dashboard' => 'full', 'cms' => 'full']]);
+
+        return User::factory()->create(['username' => 'staff', 'role' => $role->id, 'is_active' => true]);
     }
 
     public function test_an_editor_can_upload_edit_and_replace_a_gallery_image(): void

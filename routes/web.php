@@ -110,6 +110,7 @@ Route::middleware(['auth', 'role'])->group(function (): void {
         Route::post('/admin/roles', [PortalRoleController::class, 'store'])->name('admin.roles.store');
         Route::get('/admin/roles/{role}/edit', [PortalRoleController::class, 'index'])->name('admin.roles.edit');
         Route::patch('/admin/roles/{role}', [PortalRoleController::class, 'update'])->name('admin.roles.update');
+        Route::delete('/admin/roles/{role}', [PortalRoleController::class, 'destroy'])->name('admin.roles.destroy');
 
         Route::get('/admin/users', [UserController::class, 'index'])->name('admin.users.index');
         Route::post('/admin/users', [UserController::class, 'store'])->name('admin.users.store');

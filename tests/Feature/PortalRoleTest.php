@@ -116,10 +116,36 @@ class PortalRoleTest extends TestCase
         }
     }
 
+    public function test_deleting_a_custom_role_cleans_up_user_assignments_and_preserves_other_roles(): void
+    {
+        $admin = $this->member('admin');
+        $role = PortalRole::factory()->create(['permissions' => ['food' => 'full']]);
+        $otherRole = PortalRole::factory()->create(['permissions' => ['dashboard' => 'read']]);
+
+        $primaryAssignment = $this->member($role->id);
+        $primaryAssignment->additional_roles = [$otherRole->id];
+        $primaryAssignment->save();
+        $additionalAssignment = $this->member('staff');
+        $additionalAssignment->additional_roles = [$role->id, $otherRole->id];
+        $additionalAssignment->save();
+        $onlyAssignment = $this->member($role->id);
+
+        $this->actingAs($admin)->delete(route('admin.roles.destroy', $role))
+            ->assertRedirect(route('admin.roles.index'))->assertSessionHasNoErrors();
+
+        $this->assertDatabaseMissing('portal_roles', ['id' => $role->id]);
+        $this->assertSame([$otherRole->id], $primaryAssignment->fresh()->roleKeys());
+        $this->assertSame(['staff', $otherRole->id], $additionalAssignment->fresh()->roleKeys());
+        $this->assertSame([], $onlyAssignment->fresh()->roleKeys());
+        $this->assertSame('read', $primaryAssignment->fresh()->pageAccess('dashboard'));
+        $this->assertSame('read', $additionalAssignment->fresh()->pageAccess('dashboard'));
+    }
+
     public function test_food_readers_cannot_change_records_or_generated_reminders(): void
     {
         $this->freezeTime();
-        $this->actingAs($this->member('staff'))->post('/food/sponsorships', [
+        $foodManager = PortalRole::factory()->create(['permissions' => ['food' => 'full']]);
+        $this->actingAs($this->member($foodManager->id))->post('/food/sponsorships', [
             'sponsorship_date' => today()->subWeek()->toDateString(),
             'meal_type' => 'lunch',
             'donor_name' => 'Meal sponsor',
@@ -195,8 +221,9 @@ class PortalRoleTest extends TestCase
     {
         $viewer = PortalRole::factory()->create(['permissions' => ['food' => 'read', 'accounting' => 'read']]);
         $editor = PortalRole::factory()->create(['permissions' => ['food' => 'full']]);
+        $accountingManager = PortalRole::factory()->create(['permissions' => ['accounting' => 'full']]);
         $member = $this->member($viewer->id);
-        $member->assignRoles([$viewer->id, $editor->id, 'accountant']);
+        $member->assignRoles([$viewer->id, $editor->id, $accountingManager->id]);
         $member->save();
 
         $this->assertTrue($member->can('manage-food'));

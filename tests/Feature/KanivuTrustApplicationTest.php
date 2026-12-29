@@ -9,6 +9,7 @@ use App\Models\Ledger;
 use App\Models\LedgerTransaction;
 use App\Models\MedicineLog;
 use App\Models\MedicineSchedule;
+use App\Models\PortalRole;
 use App\Models\Resident;
 use App\Models\StandbyDonor;
 use App\Models\User;
@@ -24,6 +25,25 @@ class KanivuTrustApplicationTest extends TestCase
     {
         parent::setUp();
         $this->seed(DatabaseSeeder::class);
+
+        $this->assignCustomRole('staff', 'Food operations', [
+            'dashboard' => 'full', 'food' => 'full', 'qr-food' => 'full', 'cms' => 'full', 'qr-codes' => 'full',
+        ]);
+        $this->assignCustomRole('caretaker', 'Resident care', [
+            'dashboard' => 'full', 'meds' => 'full', 'qr-meds' => 'full', 'qr-codes' => 'full',
+        ]);
+        $this->assignCustomRole('accountant', 'Finance', [
+            'dashboard' => 'full', 'accounting' => 'full',
+        ]);
+    }
+
+    /** @param array<string, string> $permissions */
+    private function assignCustomRole(string $username, string $name, array $permissions): void
+    {
+        $role = PortalRole::create(['name' => $name, 'permissions' => $permissions]);
+        $user = User::where('username', $username)->firstOrFail();
+        $user->assignRoles([$role->id]);
+        $user->save();
     }
 
     public function test_all_five_public_pages_render_and_contact_inquiry_persists(): void

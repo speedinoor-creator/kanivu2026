@@ -18,11 +18,6 @@ class UserController extends Controller
         $rolesReady = PortalRole::isReady();
         $customRoles = $rolesReady ? PortalRole::orderBy('name')->get() : collect();
         $access = [User::ROLE_ADMIN => ['full' => ['All pages, including Users & Roles']]];
-        foreach (User::DEFAULT_PAGES as $key => $pages) {
-            foreach ($pages as $page) {
-                $access[$key]['full'][] = PortalRole::PAGES[$page]['label'];
-            }
-        }
         foreach ($customRoles as $role) {
             foreach ($role->permissions as $page => $level) {
                 $access[$role->id][$level][] = PortalRole::PAGES[$page]['label'];

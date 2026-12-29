@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\PortalRole;
 use App\Models\Resident;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -15,8 +16,11 @@ class ResidentDirectoryTest extends TestCase
 
     private function signIn(): void
     {
+        $role = PortalRole::factory()->create([
+            'permissions' => ['dashboard' => 'full', 'meds' => 'full', 'qr-meds' => 'full'],
+        ]);
         $this->actingAs(User::factory()->create([
-            'username' => 'caretaker', 'role' => 'caretaker', 'is_active' => true,
+            'username' => 'caretaker', 'role' => $role->id, 'is_active' => true,
         ]));
     }
 

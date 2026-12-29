@@ -18,6 +18,12 @@ class FoodCalendarTest extends TestCase
 
     private function member(string $role = 'staff'): User
     {
+        if ($role === 'staff') {
+            $role = PortalRole::factory()->create([
+                'permissions' => ['dashboard' => 'full', 'food' => 'full', 'qr-food' => 'full'],
+            ])->id;
+        }
+
         return User::factory()->create(['username' => fake()->unique()->userName(), 'role' => $role, 'is_active' => true]);
     }
 

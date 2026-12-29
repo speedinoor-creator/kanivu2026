@@ -27,15 +27,6 @@ class User extends Authenticatable
 
     public const ROLES = [
         self::ROLE_ADMIN => 'Administrator',
-        self::ROLE_STAFF => 'Trust Staff',
-        self::ROLE_CARETAKER => 'Caretaker',
-        self::ROLE_ACCOUNTANT => 'Accountant',
-    ];
-
-    public const DEFAULT_PAGES = [
-        self::ROLE_STAFF => ['dashboard', 'food', 'qr-food', 'cms', 'qr-codes'],
-        self::ROLE_CARETAKER => ['dashboard', 'meds', 'qr-meds', 'qr-codes'],
-        self::ROLE_ACCOUNTANT => ['dashboard', 'accounting'],
     ];
 
     protected function casts(): array
@@ -51,7 +42,10 @@ class User extends Authenticatable
     /** @return list<string> */
     public function roleKeys(): array
     {
-        return [$this->role, ...($this->additional_roles ?? [])];
+        return array_values(array_filter(
+            [$this->role, ...($this->additional_roles ?? [])],
+            fn (mixed $role): bool => is_string($role) && $role !== ''
+        ));
     }
 
     /** @param non-empty-list<string> $roles */
@@ -102,12 +96,6 @@ class User extends Authenticatable
 
         if ($this->isAdmin()) {
             return 'full';
-        }
-
-        foreach ($this->roleKeys() as $key) {
-            if (in_array($page, self::DEFAULT_PAGES[$key] ?? [], true)) {
-                return 'full';
-            }
         }
 
         $access = null;

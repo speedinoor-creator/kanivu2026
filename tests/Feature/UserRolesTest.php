@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\PortalRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -16,22 +17,33 @@ class UserRolesTest extends TestCase
         return User::factory()->create(['username' => $role, 'role' => $role, 'is_active' => true]);
     }
 
-    public function test_an_admin_can_grant_and_revoke_caretaker_access_for_an_accountant(): void
+    public function test_an_admin_can_assign_and_revoke_custom_roles_for_an_existing_user(): void
     {
         $admin = $this->userWithRole('admin');
         $accountant = $this->userWithRole('accountant');
+        $financeRole = PortalRole::factory()->create([
+            'name' => 'Finance team',
+            'permissions' => ['dashboard' => 'full', 'accounting' => 'full'],
+        ]);
+        $careRole = PortalRole::factory()->create([
+            'name' => 'Care team',
+            'permissions' => ['dashboard' => 'full', 'meds' => 'full', 'qr-meds' => 'full'],
+        ]);
         $edit = route('admin.users.edit', $accountant);
         $update = route('admin.users.update', $accountant);
 
         $this->actingAs($accountant)->get('/admin/meds')->assertForbidden();
         $this->actingAs($admin)->get('/admin/users')->assertOk()->assertSee('Create Account')->assertSee($edit);
-        $this->get($edit)->assertOk()->assertSee('Save Changes')->assertSee('value="accountant" checked', false);
-        $this->patch($update, ['roles' => ['caretaker', 'accountant']])
+        $this->get($edit)->assertOk()->assertSee('Save Changes')->assertDontSee('value="accountant"', false)
+            ->assertDontSee('value="staff"', false)->assertDontSee('value="caretaker"', false);
+        $this->patch($update, ['roles' => [$careRole->id, $financeRole->id]])
             ->assertRedirect(route('admin.users.index'))->assertSessionHasNoErrors();
 
-        $this->get($edit)->assertOk()->assertSee('value="caretaker" checked', false)->assertSee('value="accountant" checked', false);
+        $this->get($edit)->assertOk()
+            ->assertSee('value="'.$careRole->id.'" checked', false)
+            ->assertSee('value="'.$financeRole->id.'" checked', false);
         $this->actingAs($accountant->refresh())->get('/dashboard')->assertOk()
-            ->assertSee('Accountant, Caretaker')->assertSee('Resident Care')->assertSee('This Month Income')
+            ->assertSee('Care team, Finance team')->assertSee('Resident Care')->assertSee('This Month Income')
             ->assertDontSee('Website Inquiries');
         foreach (['/admin/accounting', '/admin/meds', '/qr/meds'] as $path) {
             $this->get($path)->assertOk();
@@ -40,7 +52,7 @@ class UserRolesTest extends TestCase
             $this->get($path)->assertForbidden();
         }
 
-        $this->actingAs($admin)->patch($update, ['roles' => ['accountant']])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->patch($update, ['roles' => [$financeRole->id]])->assertSessionHasNoErrors();
         $this->actingAs($accountant->refresh())->get('/admin/accounting')->assertOk();
         $this->get('/qr/meds')->assertForbidden();
         $this->get('/admin/meds')->assertForbidden();
@@ -49,13 +61,21 @@ class UserRolesTest extends TestCase
     public function test_an_admin_can_create_a_user_with_multiple_roles(): void
     {
         $admin = $this->userWithRole('admin');
+        $cmsRole = PortalRole::factory()->create([
+            'name' => 'CMS team',
+            'permissions' => ['dashboard' => 'read', 'cms' => 'full'],
+        ]);
+        $careRole = PortalRole::factory()->create([
+            'name' => 'Care team',
+            'permissions' => ['dashboard' => 'read', 'meds' => 'full'],
+        ]);
 
         $this->actingAs($admin)->post(route('admin.users.store'), [
             'name' => 'Test User',
             'username' => 'testuser',
             'email' => 'test@example.org',
             'password' => 'example-password',
-            'roles' => ['staff', 'caretaker'],
+            'roles' => [$cmsRole->id, $careRole->id],
         ])->assertSessionHasNoErrors()->assertRedirect();
 
         $user = User::where('username', 'testuser')->firstOrFail();
@@ -90,11 +110,26 @@ class UserRolesTest extends TestCase
         $this->assertFalse($user->refresh()->isAdmin());
     }
 
+    public function test_legacy_builtin_roles_no_longer_grant_default_page_access(): void
+    {
+        foreach (['staff', 'caretaker', 'accountant'] as $role) {
+            $user = $this->userWithRole($role);
+
+            foreach (array_keys(PortalRole::PAGES) as $page) {
+                $this->assertNull($user->pageAccess($page), "{$role} unexpectedly has access to {$page}.");
+            }
+        }
+    }
+
     public function test_an_administrator_cannot_remove_their_own_admin_access(): void
     {
         $admin = $this->userWithRole('admin');
+        $customRole = PortalRole::factory()->create([
+            'name' => 'Dashboard viewer',
+            'permissions' => ['dashboard' => 'read'],
+        ]);
 
-        $this->actingAs($admin)->patch(route('admin.users.update', $admin), ['roles' => ['staff']])
+        $this->actingAs($admin)->patch(route('admin.users.update', $admin), ['roles' => [$customRole->id]])
             ->assertSessionHasErrors(['roles' => 'You cannot remove your own Administrator role.']);
         $this->assertTrue($admin->refresh()->isAdmin());
     }
@@ -103,17 +138,25 @@ class UserRolesTest extends TestCase
     {
         $admin = $this->userWithRole('admin');
         $user = $this->userWithRole('accountant');
+        $viewerRole = PortalRole::factory()->create([
+            'name' => 'Operations viewer',
+            'permissions' => ['dashboard' => 'read'],
+        ]);
+        $financeRole = PortalRole::factory()->create([
+            'name' => 'Finance viewer',
+            'permissions' => ['accounting' => 'read'],
+        ]);
         $user->update(['is_active' => false]);
         $password = $user->password;
 
         $this->actingAs($admin)->patch(route('admin.users.update', $user), [
-            'roles' => ['staff', 'caretaker'],
+            'roles' => [$viewerRole->id, $financeRole->id],
             'is_active' => true,
             'password' => 'different-password',
         ])->assertSessionHasNoErrors();
 
         $user->refresh();
-        $this->assertSame(['staff', 'caretaker'], $user->roleKeys());
+        $this->assertSame([$viewerRole->id, $financeRole->id], $user->roleKeys());
         $this->assertFalse($user->is_active);
         $this->assertSame($password, $user->password);
         $this->assertFalse($user->can('manage-meds'));
@@ -124,13 +167,17 @@ class UserRolesTest extends TestCase
     {
         $admin = $this->userWithRole('admin');
         $accountant = $this->userWithRole('accountant');
+        $financeRole = PortalRole::factory()->create([
+            'name' => 'Finance viewer',
+            'permissions' => ['dashboard' => 'read'],
+        ]);
         $update = route('admin.users.update', $accountant);
 
-        $this->actingAs($admin)->patch($update, ['roles' => ['accountant', 'admin']])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->patch($update, ['roles' => [$financeRole->id, 'admin']])->assertSessionHasNoErrors();
         $this->actingAs($accountant->refresh())->get('/admin/users')->assertOk();
         $this->assertTrue($accountant->can('manage-users'));
 
-        $this->actingAs($admin)->patch($update, ['roles' => ['accountant']])->assertSessionHasNoErrors();
+        $this->actingAs($admin)->patch($update, ['roles' => [$financeRole->id]])->assertSessionHasNoErrors();
         $this->actingAs($accountant->refresh())->get('/admin/users')->assertForbidden();
         $this->assertFalse($accountant->can('manage-users'));
     }
@@ -141,7 +188,8 @@ class UserRolesTest extends TestCase
             'empty' => [[], 'roles', 'Select at least one role.'],
             'single string' => ['admin', 'roles', 'The roles field must be an array.'],
             'unknown' => [['unknown'], 'roles.0', 'Choose a role from the list.'],
-            'duplicate' => [['staff', 'staff'], 'roles.0', 'Choose each role only once.'],
+            'legacy built-in role' => [['staff'], 'roles.0', 'Choose a role from the list.'],
+            'duplicate' => [['admin', 'admin'], 'roles.0', 'Choose each role only once.'],
         ];
     }
 

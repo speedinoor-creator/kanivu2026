@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PortalRoleRequest;
 use App\Models\PortalRole;
+use App\Models\User;
 use Illuminate\Database\Migrations\Migrator;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
 
@@ -68,5 +70,36 @@ class PortalRoleController extends Controller
         $role->update($request->validated());
 
         return to_route('admin.roles.index')->with('status', "Role '{$role->name}' updated for all assigned users.");
+    }
+
+    public function destroy(PortalRole $role): RedirectResponse
+    {
+        if (! PortalRole::isReady()) {
+            return to_route('admin.users.index');
+        }
+
+        DB::transaction(function () use ($role): void {
+            User::query()
+                ->where('role', $role->id)
+                ->orWhereJsonContains('additional_roles', $role->id)
+                ->get()
+                ->each(function (User $user) use ($role): void {
+                    $additionalRoles = array_values(array_filter(
+                        $user->additional_roles ?? [],
+                        fn (mixed $assignedRole): bool => $assignedRole !== $role->id
+                    ));
+
+                    if ($user->role === $role->id) {
+                        $user->role = array_shift($additionalRoles) ?? '';
+                    }
+
+                    $user->additional_roles = $additionalRoles;
+                    $user->save();
+                });
+
+            $role->delete();
+        });
+
+        return to_route('admin.roles.index')->with('status', "Role '{$role->name}' deleted.");
     }
 }

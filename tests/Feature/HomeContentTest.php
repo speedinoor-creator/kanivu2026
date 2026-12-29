@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Announcement;
 use App\Models\Page;
+use App\Models\PortalRole;
 use App\Models\User;
 use App\Support\HomeContent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -25,7 +26,14 @@ class HomeContentTest extends TestCase
 
     private function user(string $role = 'staff'): User
     {
-        return User::factory()->create(['username' => $role, 'role' => $role, 'is_active' => true]);
+        $username = $role;
+        if ($role === 'staff') {
+            $role = PortalRole::factory()->create([
+                'permissions' => ['dashboard' => 'full', 'cms' => 'full'],
+            ])->id;
+        }
+
+        return User::factory()->create(['username' => $username, 'role' => $role, 'is_active' => true]);
     }
 
     public function test_staff_can_edit_home_photos_text_and_links_and_restore_the_default_image(): void

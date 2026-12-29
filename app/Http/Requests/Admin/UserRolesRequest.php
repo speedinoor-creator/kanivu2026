@@ -18,7 +18,7 @@ class UserRolesRequest extends FormRequest
     /** @return array<string, array<int, mixed>> */
     public function rules(): array
     {
-        $roles = [...array_keys(User::ROLES), ...PortalRole::pluck('id')];
+        $roles = [User::ROLE_ADMIN, ...PortalRole::pluck('id')];
         $rules = [
             'roles' => ['bail', 'required', 'array', 'list', 'max:'.count($roles)],
             'roles.*' => ['bail', 'required', 'string', 'distinct', Rule::in($roles)],

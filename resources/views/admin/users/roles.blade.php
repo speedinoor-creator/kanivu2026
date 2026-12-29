@@ -83,13 +83,19 @@
                             </p>
                         @endforeach
                     </div>
-                    <a href="{{ route('admin.roles.edit', $role) }}" aria-label="Edit {{ $role->name }}" class="rounded-lg border border-kanivu-200 px-3 py-1.5 text-xs font-bold text-kanivu-700 hover:bg-kanivu-100">Edit</a>
+                    <div class="flex shrink-0 items-center gap-2">
+                        <a href="{{ route('admin.roles.edit', $role) }}" aria-label="Edit {{ $role->name }}" class="rounded-lg border border-kanivu-200 px-3 py-1.5 text-xs font-bold text-kanivu-700 hover:bg-kanivu-100">Edit</a>
+                        <form method="POST" action="{{ route('admin.roles.destroy', $role) }}" onsubmit="return confirm('Delete this role and remove it from assigned users?')">
+                            @csrf @method('DELETE')
+                            <button type="submit" class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">Delete</button>
+                        </form>
+                    </div>
                 </li>
             @empty
                 <li class="p-5 text-sm leading-relaxed text-slate-600">Your custom roles will appear here. Once saved, each role is available under Assign Roles when you add or edit a user.</li>
             @endforelse
         </ul>
-        <p class="border-t border-slate-100 p-5 text-xs leading-relaxed text-slate-600">Built-in roles are fixed. If you assign multiple roles, the highest access on each page applies.</p>
+        <p class="border-t border-slate-100 p-5 text-xs leading-relaxed text-slate-600">Administrator is a protected built-in role with full access. If you assign multiple custom roles, the highest access on each page applies.</p>
     </aside>
 </div>
 @endsection

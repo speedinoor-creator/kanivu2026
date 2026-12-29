@@ -19,6 +19,7 @@ Vite 8 + Tailwind CSS 4; Alpine.js 3 for Blade interactions.
 - Accounting: `/admin/accounting` — `app/Http/Controllers/AccountingController.php`
 - CMS: `/admin/cms` — `app/Http/Controllers/Admin/CmsController.php`
 - Users: `/admin/users`, `/admin/roles` — `app/Http/Controllers/Admin/UserController.php`, `app/Http/Controllers/Admin/PortalRoleController.php`
+- User assignment uses only `admin` and administrator-created `portal_roles`; `admin` retains full access.
 - QR Portals: `/admin/qr-codes`, `/qr/food`, `/qr/meds` — `app/Http/Controllers/QrPortalController.php`, `app/Http/Controllers/FoodSponsorshipController.php`, `app/Http/Controllers/MedicineController.php`
 
 ## Resident Care Details
