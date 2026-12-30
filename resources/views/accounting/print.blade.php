@@ -9,7 +9,7 @@
 </head>
 <body class="bg-slate-100 text-slate-900 antialiased p-4 sm:p-8">
     <div class="no-print max-w-5xl mx-auto mb-4 flex items-center justify-between bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-xs">
-        <a href="{{ route('accounting.index', array_filter($filters)) }}" class="text-xs font-bold text-slate-600 hover:text-kanivu-700">&larr; Back to Accounting</a>
+        <a href="{{ route('accounting.index', array_merge(array_filter($filters), ['tab' => 'reports'])) }}" class="text-xs font-bold text-slate-600 hover:text-kanivu-700">&larr; Back to Accounting</a>
         <div class="flex gap-2">
             <button onclick="window.print()" type="button" class="px-4 py-2 rounded-lg bg-kanivu-700 text-white text-xs font-bold">
                 Print / Save as PDF

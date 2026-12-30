@@ -66,6 +66,7 @@ class FoodSponsorship extends Model
         'status',
         'booking_type',
         'batch_group_id',
+        'booking_rule',
         'created_by',
     ];
 
@@ -74,6 +75,7 @@ class FoodSponsorship extends Model
         return [
             'sponsorship_date' => 'date',
             'amount_paise' => 'integer',
+            'booking_rule' => 'array',
         ];
     }
 

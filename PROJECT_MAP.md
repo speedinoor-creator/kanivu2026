@@ -15,9 +15,11 @@ Vite 8 + Tailwind CSS 4; Alpine.js 3 for Blade interactions.
 - Food reminders include Tea & Snacks; weekly/monthly/yearly date-bounded schedules generate occurrence rows exclusively in `donor_reminders`.
 - Each reminder row stores its due date, date range, meal slot, frequency, and recurrence selections; rows are bulk-inserted in chunks on save/update.
 - Food Calendar bookings support single, weekly, monthly, yearly, and day-range modes using a start date and repeat count, saving one row per date.
+- Sponsorship editing supports the same five count-based booking modes and persists each row's recurrence selections.
 - Medicine/Resident Care: `/admin/meds`, `/qr/meds`, `/meds/*` — `app/Http/Controllers/MedicineController.php`
 - Medicine schedules use one nullable `dosage` column per slot; Add Slot copies the previous slot's time, dosage, and food relation.
 - Accounting: `/admin/accounting` — `app/Http/Controllers/AccountingController.php`
+- Accounting is organized into three responsive tabs: `Ledger`, `Transactions`, and `Reports`.
 - CMS: `/admin/cms` — `app/Http/Controllers/Admin/CmsController.php`
 - Users: `/admin/users`, `/admin/roles` — `app/Http/Controllers/Admin/UserController.php`, `app/Http/Controllers/Admin/PortalRoleController.php`
 - User assignment uses only `admin` and administrator-created `portal_roles`; `admin` retains full access.

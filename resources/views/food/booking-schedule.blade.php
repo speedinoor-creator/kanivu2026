@@ -1,12 +1,13 @@
 @php
+    $scheduleDefaults = $scheduleDefaults ?? [];
     $schedule = [
-        'bookingType' => old('booking_type', 'single'),
+        'bookingType' => old('booking_type', $scheduleDefaults['bookingType'] ?? 'single'),
         'startDate' => old('sponsorship_date', $defaultDate->toDateString()),
-        'repeatCount' => (int) old('repeat_count', old('booking_type') === 'yearly' ? 5 : 1),
-        'repeatCountTouched' => old('repeat_count') !== null,
-        'weekdays' => array_values((array) old('repeat_weekdays', [])),
-        'monthDays' => array_map('intval', (array) old('repeat_days', [])),
-        'amount' => old('amount_rupees', '3000.00'),
+        'repeatCount' => (int) old('repeat_count', $scheduleDefaults['repeatCount'] ?? (old('booking_type') === 'yearly' ? 5 : 1)),
+        'repeatCountTouched' => old('repeat_count') !== null || ($scheduleDefaults['repeatCountTouched'] ?? false),
+        'weekdays' => array_values((array) old('repeat_weekdays', $scheduleDefaults['weekdays'] ?? [])),
+        'monthDays' => array_map('intval', (array) old('repeat_days', $scheduleDefaults['monthDays'] ?? [])),
+        'amount' => old('amount_rupees', $scheduleDefaults['amount'] ?? '3000.00'),
         'limit' => \App\Models\FoodSponsorship::MAX_BOOKINGS,
     ];
 @endphp
@@ -25,7 +26,8 @@
         <div class="flex flex-wrap gap-1.5">
             @foreach ($weekdays as $key => $day)
                 <label class="cursor-pointer rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-bold text-slate-700 hover:border-kanivu-400 has-checked:border-kanivu-700 has-checked:bg-kanivu-700 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-offset-2">
-                    <input type="checkbox" class="sr-only" name="repeat_weekdays[]" value="{{ $key }}" x-model="weekdays" aria-label="{{ $day }}">
+                    <input type="checkbox" class="sr-only" name="repeat_weekdays[]" value="{{ $key }}" x-model="weekdays"
+                           @checked(in_array($key, $schedule['weekdays'], true)) aria-label="{{ $day }}">
                     {{ substr($day, 0, 3) }}
                 </label>
             @endforeach

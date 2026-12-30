@@ -164,86 +164,25 @@ class FoodSponsorshipController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $bookingTypeKeys = implode(',', array_keys(FoodSponsorship::BOOKING_TYPES));
-        $weekdayKeys = implode(',', array_keys(FoodSponsorship::WEEKDAYS));
-
         if (! $request->has('repeat_weekdays') && $request->filled('repeat_weekday')) {
             $request->merge(['repeat_weekdays' => [$request->input('repeat_weekday')]]);
         }
 
         $validated = $request->validate([
-            'booking_type' => ['nullable', "in:{$bookingTypeKeys}"],
-            'repeat_count' => ['exclude_unless:booking_type,weekly_pattern,monthly,yearly,range', 'required', 'integer', 'min:1', 'max:'.FoodSponsorship::MAX_BOOKINGS],
-            'repeat_weekdays' => ['exclude_unless:booking_type,weekly_pattern', 'required', 'array', 'list', 'min:1', 'max:7'],
-            'repeat_weekdays.*' => ['required', 'string', 'distinct', "in:{$weekdayKeys}"],
-            'repeat_days' => ['exclude_unless:booking_type,monthly', 'required', 'array', 'list', 'min:1', 'max:31'],
-            'repeat_days.*' => ['required', 'integer', 'distinct', 'between:1,31'],
+            ...$this->bookingScheduleRules(),
             ...$this->sponsorshipRules(),
-        ], [
-            'repeat_weekdays.required' => 'Select at least one day of the week.',
-            'repeat_weekdays.*.distinct' => 'Select each weekday only once.',
-            'repeat_weekdays.*.in' => 'Select a valid day of the week.',
-            'repeat_days.required' => 'Select at least one calendar day.',
-            'repeat_days.*.distinct' => 'Select each calendar day only once.',
-            'repeat_days.*.between' => 'Choose calendar days from 1 to 31.',
-            'repeat_count.required' => 'Enter how many weeks, months, years, or days to book.',
-            'repeat_count.min' => 'The repeat count must be at least 1.',
-        ]);
+        ], $this->bookingScheduleMessages());
 
         $bookingType = $validated['booking_type'] ?? 'single';
-        $startDate = Carbon::parse($validated['sponsorship_date'])->startOfDay();
-        $dates = $this->resolveBookingDates(
-            $bookingType,
-            $startDate,
-            (int) ($validated['repeat_count'] ?? 1),
-            $validated['repeat_weekdays'] ?? [],
-            $validated['repeat_days'] ?? []
-        );
-
-        if (empty($dates)) {
-            $errorKey = $bookingType === 'monthly' ? 'repeat_days' : 'repeat_weekdays';
-            $errorMessage = $bookingType === 'monthly'
-                ? 'None of the selected calendar days exist on or after the start date in this period.'
-                : 'No dates matched the selected weekday rule.';
-
-            return back()
-                ->withInput()
-                ->withErrors([$errorKey => $errorMessage]);
-        }
-
-        if (count($dates) > FoodSponsorship::MAX_BOOKINGS) {
-            return back()
-                ->withInput()
-                ->withErrors(['repeat_count' => 'A booking can include up to '.FoodSponsorship::MAX_BOOKINGS.' dates. Reduce the repeat count or selected days.']);
-        }
-
+        $dates = $this->validatedBookingDates($bookingType, $validated);
+        $bookingRule = $this->bookingRuleFrom($bookingType, $validated);
         $batchGroupId = count($dates) > 1 ? (string) Str::uuid() : null;
         $amountPaise = Money::toPaise($validated['amount_rupees'] ?? '0');
         $reminderSchedule = $this->reminderScheduleFrom($validated);
         $dateStrings = array_map(fn (Carbon $date): string => $date->toDateString(), $dates);
 
-        DB::transaction(function () use ($dates, $dateStrings, $validated, $bookingType, $batchGroupId, $amountPaise, $reminderSchedule, $request): void {
-            $conflictingDates = FoodSponsorship::query()
-                ->whereIn('sponsorship_date', $dateStrings)
-                ->where('meal_type', $validated['meal_type'])
-                ->where('status', '!=', 'cancelled')
-                ->orderBy('sponsorship_date')
-                ->lockForUpdate()
-                ->pluck('sponsorship_date')
-                ->map(fn ($date): string => Carbon::parse($date)->toDateString())
-                ->unique()
-                ->values();
-
-            if ($conflictingDates->isNotEmpty()) {
-                $datesList = $conflictingDates
-                    ->map(fn ($date): string => Carbon::parse($date)->format('d M Y'))
-                    ->implode(', ');
-
-                throw ValidationException::withMessages([
-                    'sponsorship_date' => "The selected meal slot is already booked on: {$datesList}. Choose a different date or meal slot.",
-                ]);
-            }
-
+        DB::transaction(function () use ($dates, $dateStrings, $validated, $bookingType, $bookingRule, $batchGroupId, $amountPaise, $reminderSchedule, $request): void {
+            $this->assertNoConflictingBookings($dateStrings, $validated['meal_type']);
             foreach ($dates as $idx => $date) {
                 $isAnchor = $idx === 0;
 
@@ -259,6 +198,7 @@ class FoodSponsorshipController extends Controller
                     'remarks' => $validated['remarks'] ?? null,
                     'status' => 'confirmed',
                     'booking_type' => $bookingType,
+                    'booking_rule' => $bookingRule,
                     'batch_group_id' => $batchGroupId,
                     'created_by' => $request->user()?->id,
                 ]);
@@ -289,12 +229,16 @@ class FoodSponsorshipController extends Controller
     public function edit(FoodSponsorship $sponsorship): View
     {
         $reminderRule = $sponsorship->reminders()->ordered()->first();
+        $bookingScheduleDefaults = $this->bookingScheduleDefaults($sponsorship);
 
         return view('food.edit', [
             'donor' => $sponsorship,
             'standby' => false,
             'mealTypes' => FoodSponsorship::MEAL_TYPES,
             'occasions' => FoodSponsorship::OCCASIONS,
+            'bookingTypes' => FoodSponsorship::BOOKING_TYPES,
+            'weekdays' => FoodSponsorship::WEEKDAYS,
+            'bookingScheduleDefaults' => $bookingScheduleDefaults,
             'frequencies' => DonorReminder::FREQUENCIES,
             'reminderWeekdays' => DonorReminder::WEEKDAYS,
             'reminderMonths' => DonorReminder::MONTHS,
@@ -310,12 +254,28 @@ class FoodSponsorshipController extends Controller
 
     public function update(Request $request, FoodSponsorship $sponsorship): RedirectResponse
     {
-        $validated = $request->validate($this->sponsorshipRules());
-        $date = Carbon::parse($validated['sponsorship_date']);
+        $hasBookingSchedule = $request->has('booking_type');
+        $validated = $request->validate([
+            ...$this->bookingScheduleRules(),
+            ...$this->sponsorshipRules(),
+        ], $this->bookingScheduleMessages());
+        $bookingType = $hasBookingSchedule
+            ? ($validated['booking_type'] ?? 'single')
+            : ($sponsorship->booking_type ?? 'single');
+        $dates = $hasBookingSchedule
+            ? $this->validatedBookingDates($bookingType, $validated)
+            : [Carbon::parse($validated['sponsorship_date'])->startOfDay()];
+        $bookingRule = $hasBookingSchedule
+            ? $this->bookingRuleFrom($bookingType, $validated)
+            : $sponsorship->booking_rule;
         $validated['amount_paise'] = Money::toPaise($validated['amount_rupees'] ?? '0');
         unset($validated['amount_rupees']);
         $reminderSchedule = $this->reminderScheduleFrom($validated);
         unset(
+            $validated['booking_type'],
+            $validated['repeat_count'],
+            $validated['repeat_weekdays'],
+            $validated['repeat_days'],
             $validated['reminder_frequency'],
             $validated['reminder_start_date'],
             $validated['reminder_end_date'],
@@ -324,13 +284,70 @@ class FoodSponsorshipController extends Controller
             $validated['recurrence_month'],
         );
 
-        DB::transaction(function () use ($sponsorship, $validated, $reminderSchedule): void {
-            $sponsorship->update($validated);
+        $attributes = $validated;
+        $attributes['sponsorship_date'] = $dates[0]->toDateString();
+        if ($hasBookingSchedule) {
+            $attributes['booking_type'] = $bookingType;
+            $attributes['booking_rule'] = $bookingRule;
+            $attributes['batch_group_id'] = $bookingType === 'single' || count($dates) === 1
+                ? null
+                : (string) Str::uuid();
+        }
+        $reuseExistingSeries = $hasBookingSchedule
+            && $bookingType !== 'single'
+            && $sponsorship->batch_group_id !== null
+            && $dates[0]->toDateString() === $sponsorship->sponsorship_date->toDateString();
+        $dateStrings = array_map(fn (Carbon $date): string => $date->toDateString(), $dates);
+        $additionalDates = array_slice($dates, 1);
+
+        DB::transaction(function () use ($sponsorship, $attributes, $dateStrings, $additionalDates, $reminderSchedule, $request, $reuseExistingSeries): void {
+            $existingSeriesRows = $reuseExistingSeries
+                ? FoodSponsorship::query()
+                    ->where('batch_group_id', $sponsorship->batch_group_id)
+                    ->where('id', '!=', $sponsorship->id)
+                    ->whereIn('sponsorship_date', $dateStrings)
+                    ->where('status', '!=', 'cancelled')
+                    ->orderBy('sponsorship_date')
+                    ->lockForUpdate()
+                    ->get()
+                : collect();
+
+            $this->assertNoConflictingBookings(
+                $dateStrings,
+                $attributes['meal_type'],
+                $sponsorship->id,
+                $reuseExistingSeries ? $sponsorship->batch_group_id : null
+            );
+            $sponsorship->update($attributes);
             $this->replacePendingReminders($sponsorship, $reminderSchedule);
+
+            foreach ($additionalDates as $date) {
+                $newAttributes = $attributes;
+                $newAttributes['sponsorship_date'] = $date->toDateString();
+
+                $existingSeriesRow = $existingSeriesRows->first(
+                    fn (FoodSponsorship $row): bool => $row->sponsorship_date->toDateString() === $date->toDateString()
+                );
+
+                if ($existingSeriesRow !== null) {
+                    $existingSeriesRow->update($newAttributes);
+
+                    continue;
+                }
+
+                $newAttributes['status'] = 'confirmed';
+                $newAttributes['created_by'] = $request->user()?->id;
+                FoodSponsorship::create($newAttributes);
+            }
         });
 
+        $date = $dates[0];
+        $message = count($dates) > 1
+            ? 'Sponsorship updated with '.count($dates).' booking dates.'
+            : 'Sponsorship updated for '.$date->format('d M Y').'.';
+
         return to_route('food.index', ['month' => $date->format('Y-m')])
-            ->with('status', 'Sponsorship updated for '.$date->format('d M Y').'.')
+            ->with('status', $message)
             ->with('updated_day', $date->toDateString());
     }
 
@@ -651,6 +668,204 @@ class FoodSponsorshipController extends Controller
             ...$this->donorRules(),
             'preferred_meal' => ['required', 'in:'.implode(',', array_keys(StandbyDonor::PREFERRED_MEALS))],
             'notes' => ['nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    /**
+     * @return array{
+     *     bookingType: string,
+     *     repeatCount: int,
+     *     repeatCountTouched: bool,
+     *     weekdays: list<string>,
+     *     monthDays: list<int>,
+     *     amount: string
+     * }
+     */
+    private function bookingScheduleDefaults(FoodSponsorship $sponsorship): array
+    {
+        $bookingType = $sponsorship->booking_type ?? 'single';
+        $rule = $sponsorship->booking_rule ?? $this->inferBookingRule($sponsorship);
+
+        return [
+            'bookingType' => $bookingType,
+            'repeatCount' => max(1, (int) ($rule['repeat_count'] ?? 1)),
+            'repeatCountTouched' => $bookingType !== 'single',
+            'weekdays' => array_values((array) ($rule['repeat_weekdays'] ?? [])),
+            'monthDays' => array_map('intval', (array) ($rule['repeat_days'] ?? [])),
+            'amount' => $sponsorship->amount_decimal,
+        ];
+    }
+
+    /**
+     * @return array{repeat_count: int, repeat_weekdays: list<string>, repeat_days: list<int>}
+     */
+    private function inferBookingRule(FoodSponsorship $sponsorship): array
+    {
+        $series = $sponsorship->batch_group_id
+            ? FoodSponsorship::query()
+                ->where('batch_group_id', $sponsorship->batch_group_id)
+                ->where('sponsorship_date', '>=', $sponsorship->sponsorship_date->toDateString())
+                ->orderBy('sponsorship_date')
+                ->get(['sponsorship_date'])
+            : collect([$sponsorship]);
+        $dates = $series
+            ->pluck('sponsorship_date')
+            ->map(fn ($date): Carbon => Carbon::parse($date));
+        $startDate = $sponsorship->sponsorship_date;
+        $lastDate = $dates->last() ?? $startDate;
+        $weekdays = $dates
+            ->map(fn (Carbon $date): string => strtolower($date->format('D')))
+            ->unique()
+            ->values()
+            ->all();
+        $monthDays = $dates
+            ->map(fn (Carbon $date): int => $date->day)
+            ->unique()
+            ->sort()
+            ->values()
+            ->all();
+
+        $repeatCount = match ($sponsorship->booking_type) {
+            'range' => max(1, $dates->count()),
+            'weekly_pattern' => max(1, (int) ceil(($startDate->diffInDays($lastDate) + 1) / 7)),
+            'monthly' => max(1, (($lastDate->year - $startDate->year) * 12) + $lastDate->month - $startDate->month + 1),
+            'yearly' => max(1, $lastDate->year - $startDate->year + 1),
+            default => 1,
+        };
+
+        return [
+            'repeat_count' => $repeatCount,
+            'repeat_weekdays' => $weekdays,
+            'repeat_days' => $monthDays,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return list<Carbon>
+     */
+    private function validatedBookingDates(string $bookingType, array $validated): array
+    {
+        $dates = $this->resolveBookingDates(
+            $bookingType,
+            Carbon::parse($validated['sponsorship_date'])->startOfDay(),
+            (int) ($validated['repeat_count'] ?? 1),
+            $validated['repeat_weekdays'] ?? [],
+            $validated['repeat_days'] ?? []
+        );
+
+        if ($dates === []) {
+            $errorKey = $bookingType === 'monthly' ? 'repeat_days' : 'repeat_weekdays';
+            $errorMessage = $bookingType === 'monthly'
+                ? 'None of the selected calendar days exist on or after the start date in this period.'
+                : 'No dates matched the selected weekday rule.';
+
+            throw ValidationException::withMessages([$errorKey => $errorMessage]);
+        }
+
+        if (count($dates) > FoodSponsorship::MAX_BOOKINGS) {
+            throw ValidationException::withMessages([
+                'repeat_count' => 'A booking can include up to '.FoodSponsorship::MAX_BOOKINGS.' dates. Reduce the repeat count or selected days.',
+            ]);
+        }
+
+        return $dates;
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array{repeat_count: int, repeat_weekdays: list<string>, repeat_days: list<int>}|null
+     */
+    private function bookingRuleFrom(string $bookingType, array $validated): ?array
+    {
+        if ($bookingType === 'single') {
+            return null;
+        }
+
+        return [
+            'repeat_count' => (int) $validated['repeat_count'],
+            'repeat_weekdays' => array_values($validated['repeat_weekdays'] ?? []),
+            'repeat_days' => array_values(array_map('intval', $validated['repeat_days'] ?? [])),
+        ];
+    }
+
+    /**
+     * @param  list<string>  $dateStrings
+     */
+    private function assertNoConflictingBookings(
+        array $dateStrings,
+        string $mealType,
+        ?int $exceptId = null,
+        ?string $exceptBatchGroupId = null
+    ): void
+    {
+        $query = FoodSponsorship::query()
+            ->whereIn('sponsorship_date', $dateStrings)
+            ->where('meal_type', $mealType)
+            ->where('status', '!=', 'cancelled')
+            ->orderBy('sponsorship_date')
+            ->lockForUpdate();
+
+        if ($exceptId !== null) {
+            $query->where('id', '!=', $exceptId);
+        }
+
+        if ($exceptBatchGroupId !== null) {
+            $query->where(function ($query) use ($exceptBatchGroupId): void {
+                $query->whereNull('batch_group_id')
+                    ->orWhere('batch_group_id', '!=', $exceptBatchGroupId);
+            });
+        }
+
+        $conflictingDates = $query
+            ->pluck('sponsorship_date')
+            ->map(fn ($date): string => Carbon::parse($date)->toDateString())
+            ->unique()
+            ->values();
+
+        if ($conflictingDates->isEmpty()) {
+            return;
+        }
+
+        $datesList = $conflictingDates
+            ->map(fn ($date): string => Carbon::parse($date)->format('d M Y'))
+            ->implode(', ');
+
+        throw ValidationException::withMessages([
+            'sponsorship_date' => "The selected meal slot is already booked on: {$datesList}. Choose a different date or meal slot.",
+        ]);
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    private function bookingScheduleRules(): array
+    {
+        $bookingTypes = implode(',', array_keys(FoodSponsorship::BOOKING_TYPES));
+        $weekdays = implode(',', array_keys(FoodSponsorship::WEEKDAYS));
+
+        return [
+            'booking_type' => ['nullable', "in:{$bookingTypes}"],
+            'repeat_count' => ['exclude_unless:booking_type,weekly_pattern,monthly,yearly,range', 'required', 'integer', 'min:1', 'max:'.FoodSponsorship::MAX_BOOKINGS],
+            'repeat_weekdays' => ['exclude_unless:booking_type,weekly_pattern', 'required', 'array', 'list', 'min:1', 'max:7'],
+            'repeat_weekdays.*' => ['required', 'string', 'distinct', "in:{$weekdays}"],
+            'repeat_days' => ['exclude_unless:booking_type,monthly', 'required', 'array', 'list', 'min:1', 'max:31'],
+            'repeat_days.*' => ['required', 'integer', 'distinct', 'between:1,31'],
+        ];
+    }
+
+    /** @return array<string, string> */
+    private function bookingScheduleMessages(): array
+    {
+        return [
+            'repeat_weekdays.required' => 'Select at least one day of the week.',
+            'repeat_weekdays.*.distinct' => 'Select each weekday only once.',
+            'repeat_weekdays.*.in' => 'Select a valid day of the week.',
+            'repeat_days.required' => 'Select at least one calendar day.',
+            'repeat_days.*.distinct' => 'Select each calendar day only once.',
+            'repeat_days.*.between' => 'Choose calendar days from 1 to 31.',
+            'repeat_count.required' => 'Enter how many weeks, months, years, or days to book.',
+            'repeat_count.min' => 'The repeat count must be at least 1.',
         ];
     }
 

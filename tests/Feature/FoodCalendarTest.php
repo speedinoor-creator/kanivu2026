@@ -112,7 +112,10 @@ class FoodCalendarTest extends TestCase
 
         $this->actingAs($editor)->get(route('food.sponsorships.edit', $booking))->assertOk()
             ->assertSee('Nisha & Vivek')->assertSee('1250.25')->assertSee('value="2027-02-24"', false)
-            ->assertSee('Other dates in this series will stay the same.');
+            ->assertSee('value="range" selected', false)
+            ->assertSee('name="repeat_count"', false)
+            ->assertSee('value="2" x-model.number="repeatCount"', false)
+            ->assertSee('Recurring edits reuse matching dates in this series when possible; dates outside the selected schedule remain unchanged.');
 
         $this->patch(route('food.sponsorships.update', $booking), [
             'sponsorship_date' => '2027-01-31', 'meal_type' => 'dinner', 'donor_name' => 'Updated sponsor',
@@ -140,6 +143,132 @@ class FoodCalendarTest extends TestCase
         $this->assertSame('Nisha & Vivek', $other->refresh()->donor_name);
         $this->assertDatabaseMissing('donor_reminders', ['food_sponsorship_id' => $other->id]);
         $this->get('/admin/food?month=2027-01')->assertOk()->assertSee('Sponsorship updated.')->assertSee('Updated sponsor');
+    }
+
+    public function test_editing_a_single_booking_updates_only_that_row(): void
+    {
+        $this->actingAs($this->member())->post(route('food.sponsorships.store'), $this->booking())
+            ->assertSessionHasNoErrors();
+        $booking = FoodSponsorship::firstOrFail();
+
+        $this->patch(route('food.sponsorships.update', $booking), [
+            'booking_type' => 'single',
+            'sponsorship_date' => '2026-12-25',
+            'meal_type' => 'lunch',
+        ] + $this->booking())->assertSessionHasNoErrors();
+
+        $booking->refresh();
+        $this->assertDatabaseCount('food_sponsorships', 1);
+        $this->assertSame('2026-12-25', $booking->sponsorship_date->toDateString());
+        $this->assertSame('single', $booking->booking_type);
+        $this->assertNull($booking->booking_rule);
+        $this->assertNull($booking->batch_group_id);
+    }
+
+    public function test_editing_a_booking_can_create_and_prefill_a_monthly_schedule(): void
+    {
+        $this->actingAs($this->member())->post(route('food.sponsorships.store'), $this->booking())
+            ->assertSessionHasNoErrors();
+        $booking = FoodSponsorship::firstOrFail();
+
+        $this->patch(route('food.sponsorships.update', $booking), [
+            'booking_type' => 'monthly',
+            'sponsorship_date' => '2027-01-31',
+            'repeat_count' => 3,
+            'repeat_days' => ['30', '31'],
+            'meal_type' => 'dinner',
+        ] + $this->booking())->assertSessionHasNoErrors();
+
+        $rows = FoodSponsorship::orderBy('sponsorship_date')->get();
+        $this->assertSame(
+            ['2027-01-31', '2027-03-30', '2027-03-31'],
+            $rows->map(fn (FoodSponsorship $row): string => $row->sponsorship_date->toDateString())->all()
+        );
+        $this->assertCount(1, $rows->unique('batch_group_id'));
+        $this->assertSame([
+            'repeat_count' => 3,
+            'repeat_weekdays' => [],
+            'repeat_days' => [30, 31],
+        ], $rows->first()->booking_rule);
+        $this->assertSame('Nisha & Vivek', $rows->last()->donor_name);
+        $this->assertSame('dinner', $rows->last()->meal_type);
+
+        $this->get(route('food.sponsorships.edit', $rows->first()))->assertOk()
+            ->assertSee('value="monthly" selected', false)
+            ->assertSee('value="2027-01-31"', false)
+            ->assertSee('value="30" x-model.number="monthDays" checked', false)
+            ->assertSee('value="31" x-model.number="monthDays" checked', false)
+            ->assertSee('value="dinner" selected', false);
+    }
+
+    public function test_editing_a_recurring_booking_reuses_matching_rows_in_its_existing_series(): void
+    {
+        $this->actingAs($this->member())->post(route('food.sponsorships.store'), [
+            'booking_type' => 'range',
+            'repeat_count' => 3,
+        ] + $this->booking())->assertSessionHasNoErrors();
+        $booking = FoodSponsorship::orderBy('sponsorship_date')->firstOrFail();
+
+        $this->patch(route('food.sponsorships.update', $booking), [
+            'booking_type' => 'range',
+            'sponsorship_date' => '2026-12-24',
+            'repeat_count' => 3,
+            'donor_name' => 'Updated series donor',
+        ] + $this->booking())->assertSessionHasNoErrors();
+
+        $rows = FoodSponsorship::orderBy('sponsorship_date')->get();
+        $this->assertCount(3, $rows);
+        $this->assertSame(
+            ['2026-12-24', '2026-12-25', '2026-12-26'],
+            $rows->map(fn (FoodSponsorship $row): string => $row->sponsorship_date->toDateString())->all()
+        );
+        $this->assertSame(['Updated series donor'], $rows->pluck('donor_name')->unique()->all());
+        $this->assertCount(1, $rows->pluck('batch_group_id')->unique());
+    }
+
+    public function test_editing_a_booking_can_create_a_yearly_schedule_and_conflicts_roll_back(): void
+    {
+        $this->actingAs($this->member())->post(route('food.sponsorships.store'), [
+            'sponsorship_date' => '2024-02-29',
+        ] + $this->booking())->assertSessionHasNoErrors();
+        $booking = FoodSponsorship::firstOrFail();
+
+        $this->patch(route('food.sponsorships.update', $booking), [
+            'booking_type' => 'yearly',
+            'sponsorship_date' => '2024-02-29',
+            'repeat_count' => 5,
+        ] + $this->booking())->assertSessionHasNoErrors();
+
+        $rows = FoodSponsorship::orderBy('sponsorship_date')->get();
+        $this->assertSame(
+            ['2024-02-29', '2028-02-29'],
+            $rows->map(fn (FoodSponsorship $row): string => $row->sponsorship_date->toDateString())->all()
+        );
+        $this->assertSame(5, $rows->first()->booking_rule['repeat_count']);
+
+        FoodSponsorship::create([
+            'sponsorship_date' => '2024-03-01',
+            'meal_type' => 'breakfast',
+            'donor_name' => 'Another donor',
+            'donor_phone' => '5555551111',
+            'occasion' => 'other',
+            'amount_paise' => 100000,
+            'status' => 'confirmed',
+            'booking_type' => 'single',
+        ]);
+
+        $this->patch(route('food.sponsorships.update', $rows->first()), [
+            'booking_type' => 'range',
+            'sponsorship_date' => '2024-02-29',
+            'repeat_count' => 3,
+            'meal_type' => 'breakfast',
+        ] + $this->booking())->assertSessionHasErrors([
+            'sponsorship_date' => 'The selected meal slot is already booked on: 01 Mar 2024. Choose a different date or meal slot.',
+        ]);
+
+        $this->assertDatabaseCount('food_sponsorships', 3);
+        $this->assertSame('2024-02-29', $rows->first()->fresh()->sponsorship_date->toDateString());
+        $this->assertSame('yearly', $rows->first()->fresh()->booking_type);
     }
 
     public function test_tea_and_snacks_weekly_reminders_generate_each_selected_weekday_in_range(): void
@@ -288,6 +417,11 @@ class FoodCalendarTest extends TestCase
         $this->assertSame(500100, $rows->sum('amount_paise'));
         $this->assertDatabaseCount('donor_reminders', 1);
         $this->assertSame($rows->first()->id, DonorReminder::firstOrFail()->food_sponsorship_id);
+        $this->get(route('food.sponsorships.edit', $rows->first()))->assertOk()
+            ->assertSee('value="weekly_pattern" selected', false)
+            ->assertSee('value="2" x-model.number="repeatCount"', false)
+            ->assertSee('value="mon" x-model="weekdays" checked', false)
+            ->assertSee('value="thu" x-model="weekdays" checked', false);
 
         $this->get('/admin/food?month=2027-01')->assertOk()
             ->assertSee('View donors for 4 January 2027, 1 booking')

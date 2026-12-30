@@ -13,7 +13,8 @@
 @endphp
 <div class="mx-auto max-w-3xl">
     <a href="{{ $backUrl }}" class="text-sm font-bold text-kanivu-700 hover:underline">&larr; Food &amp; Reminders</a>
-    <form method="POST" action="{{ $action }}" class="mt-4 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white text-xs font-bold text-slate-700">
+    <form method="POST" action="{{ $action }}" @unless ($standby) x-data="bookingSchedule" @endunless
+          class="mt-4 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white text-xs font-bold text-slate-700">
         @csrf
         @method('PATCH')
         <header class="p-5 sm:p-6">
@@ -26,7 +27,7 @@
             </p>
             @if ($standby || $donor->batch_group_id)
                 <p class="mt-3 rounded-xl bg-amber-50 p-3 font-medium text-amber-900">
-                    {{ $standby ? 'These changes apply to future assignments. Existing bookings keep their saved details.' : 'You are editing one booking. Other dates in this series will stay the same.' }}
+                    {{ $standby ? 'These changes apply to future assignments. Existing bookings keep their saved details.' : 'Recurring edits reuse matching dates in this series when possible; dates outside the selected schedule remain unchanged.' }}
                 </p>
             @endif
         </header>
@@ -47,9 +48,12 @@
         <section class="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
             <h2 class="text-sm font-extrabold text-slate-900 sm:col-span-2">{{ $standby ? 'Preferences' : 'Meal booking' }}</h2>
             @unless ($standby)
-                <label>Sponsorship date *
-                    <input type="date" name="sponsorship_date" required value="{{ old('sponsorship_date', $donor->sponsorship_date->toDateString()) }}" class="{{ $inputClass }}">
-                </label>
+                <div class="sm:col-span-2">
+                    @include('food.booking-schedule', [
+                        'defaultDate' => $donor->sponsorship_date,
+                        'scheduleDefaults' => $bookingScheduleDefaults,
+                    ])
+                </div>
             @endunless
             <label class="min-w-0 {{ $standby ? 'sm:col-span-2' : '' }}">{{ $standby ? 'Preferred meal' : 'Meal slot' }} *
                 <select name="{{ $mealField }}" required class="{{ $inputClass }}">
@@ -71,7 +75,8 @@
                     </select>
                 </label>
                 <label>Amount (₹)
-                    <input name="amount_rupees" type="number" inputmode="decimal" min="0" step="0.01" value="{{ old('amount_rupees', $donor->amount_decimal) }}" class="{{ $inputClass }}">
+                    <input name="amount_rupees" type="number" inputmode="decimal" min="0" step="0.01" x-model="amount"
+                           value="{{ old('amount_rupees', $donor->amount_decimal) }}" class="{{ $inputClass }}">
                 </label>
                 <label class="sm:col-span-2">Honoree name
                     <input name="occasion_person_name" type="text" maxlength="150" value="{{ old('occasion_person_name', $donor->occasion_person_name) }}" class="{{ $inputClass }}">
@@ -98,7 +103,8 @@
 
         <footer class="flex items-center justify-end gap-4 p-5 sm:p-6">
             <a href="{{ $backUrl }}" class="text-sm font-bold text-slate-600 hover:underline">Cancel</a>
-            <button type="submit" class="cursor-pointer rounded-xl bg-kanivu-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-kanivu-900">Save Changes</button>
+            <button type="submit" @unless ($standby) :disabled="dateCount === 0 || dateCount > limit" @endunless
+                    class="cursor-pointer rounded-xl bg-kanivu-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-kanivu-900 disabled:cursor-not-allowed disabled:opacity-50">Save Changes</button>
         </footer>
     </form>
 </div>
