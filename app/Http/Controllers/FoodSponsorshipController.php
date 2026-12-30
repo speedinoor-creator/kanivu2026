@@ -362,11 +362,21 @@ class FoodSponsorshipController extends Controller
         return back()->with('status', 'Sponsorship status updated.');
     }
 
-    public function destroy(FoodSponsorship $sponsorship): RedirectResponse
+    public function destroy(Request $request, FoodSponsorship $sponsorship): RedirectResponse
     {
         $sponsorship->delete();
 
-        return back()->with('status', 'Food sponsorship entry removed.');
+        $params = array_filter([
+            'month' => $request->input('month')
+                ?: $sponsorship->sponsorship_date->format('Y-m'),
+            'search' => $request->input('search'),
+            'scope' => $request->input('scope'),
+            'sort' => $request->input('sort'),
+            'page' => $request->input('page'),
+        ], fn ($value): bool => $value !== null && $value !== '');
+
+        return redirect()->to(route('food.index', $params).'#sponsorships')
+            ->with('status', 'Food sponsorship entry removed.');
     }
 
     public function destroyBatch(string $batchGroupId): RedirectResponse

@@ -91,8 +91,19 @@
                                             <h3 class="mt-1 text-base font-extrabold">{{ $entry->donor_name }}</h3>
                                         </div>
                                         @can('manage-food')
-                                            <a href="{{ route('food.sponsorships.edit', $entry) }}" aria-label="Edit booking for {{ $entry->donor_name }}"
-                                               class="rounded-lg bg-kanivu-700 px-4 py-2 text-xs font-bold text-white hover:bg-kanivu-900">Edit</a>
+                                            <div class="flex shrink-0 items-center gap-2">
+                                                <a href="{{ route('food.sponsorships.edit', $entry) }}" aria-label="Edit booking for {{ $entry->donor_name }}"
+                                                   class="rounded-lg bg-kanivu-700 px-4 py-2 text-xs font-bold text-white hover:bg-kanivu-900">Edit</a>
+                                                <form method="POST" action="{{ route('food.sponsorships.destroy', $entry) }}" onsubmit="return confirm('Are you sure you want to delete this food sponsorship?');">
+                                                    @csrf @method('DELETE')
+                                                    <input type="hidden" name="month" value="{{ $currentMonth->format('Y-m') }}">
+                                                    <input type="hidden" name="search" value="{{ request()->query('search') }}">
+                                                    <input type="hidden" name="scope" value="{{ request()->query('scope') }}">
+                                                    <input type="hidden" name="sort" value="{{ request()->query('sort') }}">
+                                                    <input type="hidden" name="page" value="{{ request()->query('page') }}">
+                                                    <button type="submit" class="rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50">Delete</button>
+                                                </form>
+                                            </div>
                                         @endcan
                                     </div>
                                     <div class="flex flex-wrap gap-x-4 gap-y-1 font-semibold text-kanivu-700">

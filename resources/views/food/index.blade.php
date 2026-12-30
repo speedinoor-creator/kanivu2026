@@ -111,15 +111,22 @@
                                         @endif
                                     </td>
                                     @can('manage-food')
-                                        <td class="px-4 py-3 text-right space-y-1">
-                                            <a href="{{ route('food.sponsorships.edit', $sp) }}" aria-label="Edit {{ $sp->donor_name }} on {{ $sp->sponsorship_date->format('d M Y') }}"
-                                               class="inline-block rounded-lg border border-kanivu-200 px-3 py-1.5 text-xs font-bold text-kanivu-700 hover:bg-kanivu-50">Edit</a>
-                                            <form method="POST" action="{{ route('food.sponsorships.destroy', $sp) }}" onsubmit="return confirm('Remove this sponsorship?')">
-                                                @csrf @method('DELETE')
-                                                <button type="submit" class="text-xs font-bold text-rose-600 hover:underline">Delete</button>
-                                            </form>
+                                        <td class="px-4 py-3 text-right">
+                                            <div class="flex flex-wrap items-center justify-end gap-2">
+                                                <a href="{{ route('food.sponsorships.edit', $sp) }}" aria-label="Edit {{ $sp->donor_name }} on {{ $sp->sponsorship_date->format('d M Y') }}"
+                                                   class="inline-block rounded-lg border border-kanivu-200 px-3 py-1.5 text-xs font-bold text-kanivu-700 hover:bg-kanivu-50">Edit</a>
+                                                <form method="POST" action="{{ route('food.sponsorships.destroy', $sp) }}" onsubmit="return confirm('Are you sure you want to delete this food sponsorship?');">
+                                                    @csrf @method('DELETE')
+                                                    <input type="hidden" name="month" value="{{ $currentMonth->format('Y-m') }}">
+                                                    <input type="hidden" name="search" value="{{ request()->query('search') }}">
+                                                    <input type="hidden" name="scope" value="{{ request()->query('scope') }}">
+                                                    <input type="hidden" name="sort" value="{{ request()->query('sort') }}">
+                                                    <input type="hidden" name="page" value="{{ request()->query('page') }}">
+                                                    <button type="submit" class="rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-50">Delete</button>
+                                                </form>
+                                            </div>
                                             @if ($sp->batch_group_id)
-                                                <form method="POST" action="{{ route('food.batches.destroy', $sp->batch_group_id) }}" onsubmit="return confirm('Remove ALL dates in this recurring/month booking?')">
+                                                <form method="POST" action="{{ route('food.batches.destroy', $sp->batch_group_id) }}" class="mt-1" onsubmit="return confirm('Remove ALL dates in this recurring/month booking?')">
                                                     @csrf @method('DELETE')
                                                     <button type="submit" class="text-[10px] font-bold text-slate-500 hover:text-rose-700 hover:underline">Delete Series</button>
                                                 </form>

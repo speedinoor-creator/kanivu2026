@@ -75,6 +75,31 @@ class FoodCalendarTest extends TestCase
             ->assertSee(route('food.sponsorships.edit', FoodSponsorship::firstOrFail()));
     }
 
+    public function test_a_manager_can_delete_one_sponsorship_and_preserve_the_filtered_view(): void
+    {
+        $this->actingAs($this->member());
+        $this->post(route('food.sponsorships.store'), $this->booking())->assertSessionHasNoErrors();
+        $booking = FoodSponsorship::firstOrFail();
+
+        $this->delete(route('food.sponsorships.destroy', $booking), [
+            'month' => '2026-12',
+            'search' => 'Nisha',
+            'scope' => 'month',
+            'sort' => 'date_desc',
+            'page' => '2',
+        ])->assertSessionHasNoErrors()
+            ->assertRedirect(route('food.index', [
+                'month' => '2026-12',
+                'search' => 'Nisha',
+                'scope' => 'month',
+                'sort' => 'date_desc',
+                'page' => '2',
+            ]).'#sponsorships')
+            ->assertSessionHas('status', 'Food sponsorship entry removed.');
+
+        $this->assertDatabaseMissing('food_sponsorships', ['id' => $booking->id]);
+    }
+
     public function test_invalid_booking_returns_to_the_dialog_with_the_donor_and_schedule(): void
     {
         $this->actingAs($this->member())->from(route('food.index'))->post(route('food.sponsorships.store'), [

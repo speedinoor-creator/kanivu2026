@@ -16,6 +16,7 @@ Vite 8 + Tailwind CSS 4; Alpine.js 3 for Blade interactions.
 - Each reminder row stores its due date, date range, meal slot, frequency, and recurrence selections; rows are bulk-inserted in chunks on save/update.
 - Food Calendar bookings support single, weekly, monthly, yearly, and day-range modes using a start date and repeat count, saving one row per date.
 - Sponsorship editing supports the same five count-based booking modes and persists each row's recurrence selections.
+- Food sponsorship rows include a confirmed Delete action with a browser confirmation prompt and preserve the current month/filter view.
 - Medicine/Resident Care: `/admin/meds`, `/qr/meds`, `/meds/*` — `app/Http/Controllers/MedicineController.php`
 - Medicine schedules use one nullable `dosage` column per slot; Add Slot copies the previous slot's time, dosage, and food relation.
 - Accounting: `/admin/accounting` — `app/Http/Controllers/AccountingController.php`
