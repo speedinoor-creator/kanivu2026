@@ -36,44 +36,9 @@
     <!-- Ledger Tab -->
     <section id="accounting-panel-ledger" data-accounting-panel="ledger" class="accounting-panel space-y-6">
         <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
-            <div class="xl:col-span-8 bg-white rounded-2xl border border-slate-200 overflow-hidden">
-                <div class="px-5 py-4 border-b border-slate-100">
-                    <h2 class="font-extrabold text-slate-900">Ledger Accounts &amp; Summary Balances</h2>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-sm text-left">
-                        <thead class="bg-slate-50 text-xs uppercase text-slate-500">
-                            <tr>
-                                <th class="px-4 py-3">Code &amp; Ledger</th>
-                                <th class="px-4 py-3 text-right">Entries</th>
-                                <th class="px-4 py-3 text-right">Credit (Income)</th>
-                                <th class="px-4 py-3 text-right">Debit (Expense)</th>
-                                <th class="px-4 py-3 text-right">Net Balance</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            @forelse ($ledgerSummaries as $row)
-                                <tr>
-                                    <td class="px-4 py-3">
-                                        <span class="text-xs font-mono font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700 mr-2">{{ $row['ledger']->code }}</span>
-                                        <span class="font-bold text-slate-900">{{ $row['ledger']->name }}</span>
-                                    </td>
-                                    <td class="px-4 py-3 text-right text-slate-600">{{ $row['tx_count'] }}</td>
-                                    <td class="px-4 py-3 text-right font-semibold text-emerald-700">{{ $row['credit_formatted'] }}</td>
-                                    <td class="px-4 py-3 text-right font-semibold text-rose-700">{{ $row['debit_formatted'] }}</td>
-                                    <td class="px-4 py-3 text-right font-extrabold text-slate-900">{{ $row['net_formatted'] }}</td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">No ledger accounts found.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
             @can('manage-accounting')
             <div class="xl:col-span-4">
-                <div class="bg-white rounded-2xl border border-slate-200 p-5">
+                <div id="create-ledger" class="scroll-mt-20 bg-white rounded-2xl border border-slate-200 p-5">
                     <h2 class="font-extrabold text-slate-900 mb-3">+ Create Ledger Account</h2>
                     <form method="POST" action="{{ route('accounting.ledgers.store') }}" class="space-y-3">
                         @csrf
@@ -105,6 +70,42 @@
                 </div>
             </div>
             @endcan
+
+            <div class="{{ auth()->user()->can('manage-accounting') ? 'xl:col-span-8' : 'xl:col-span-12' }} bg-white rounded-2xl border border-slate-200 overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <h2 class="font-extrabold text-slate-900">Ledger Accounts &amp; Summary Balances</h2>
+                    <span class="text-xs font-semibold text-slate-500">{{ $ledgerSummaries->count() }} accounts</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+                            <tr>
+                                <th class="px-4 py-3">Code &amp; Ledger</th>
+                                <th class="px-4 py-3 text-right">Entries</th>
+                                <th class="px-4 py-3 text-right">Credit (Income)</th>
+                                <th class="px-4 py-3 text-right">Debit (Expense)</th>
+                                <th class="px-4 py-3 text-right">Net Balance</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @forelse ($ledgerSummaries as $row)
+                                <tr>
+                                    <td class="px-4 py-3 align-top">
+                                        <div class="text-xs font-mono font-bold text-slate-700">{{ $row['ledger']->code }}</div>
+                                        <div class="font-bold text-slate-900">{{ $row['ledger']->name }}</div>
+                                    </td>
+                                    <td class="px-4 py-3 align-top text-right text-slate-600">{{ $row['tx_count'] }}</td>
+                                    <td class="px-4 py-3 align-top text-right font-semibold text-emerald-700">{{ $row['credit_formatted'] }}</td>
+                                    <td class="px-4 py-3 align-top text-right font-semibold text-rose-700">{{ $row['debit_formatted'] }}</td>
+                                    <td class="px-4 py-3 align-top text-right font-extrabold text-slate-900">{{ $row['net_formatted'] }}</td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">No ledger accounts found.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
     </section>
 
