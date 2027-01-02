@@ -28,6 +28,15 @@ class AccountingController extends Controller
             'entryTypes' => LedgerTransaction::ENTRY_TYPES,
             'paymentModes' => LedgerTransaction::PAYMENT_MODES,
             'ledgerTypes' => Ledger::TYPES,
+            'monthlyMonth' => now()->format('Y-m'),
+            'monthlyDonors' => collect(),
+            'monthlyCollections' => collect(),
+            'monthlySummary' => [
+                'expected_paise' => 0,
+                'collected_paise' => 0,
+                'pending_paise' => 0,
+                'verified_paise' => 0,
+            ],
         ]);
     }
 
