@@ -20,6 +20,8 @@ class PortalRole extends Model
         'meds' => ['label' => 'Medicines & Residents', 'route' => 'meds.index'],
         'qr-meds' => ['label' => 'QR Meds Portal', 'route' => 'qr.meds'],
         'accounting' => ['label' => 'Accounting & Audit', 'route' => 'accounting.index'],
+        'monthly-manage' => ['label' => 'Monthly Collection - Manage & Approvals', 'route' => 'monthly.manage'],
+        'monthly-entry' => ['label' => 'Monthly Collection - Collection Entry', 'route' => 'monthly.entry'],
         'cms' => ['label' => 'Website CMS', 'route' => 'admin.cms.index'],
         'qr-codes' => ['label' => 'QR Posters', 'route' => 'admin.qr-codes'],
     ];

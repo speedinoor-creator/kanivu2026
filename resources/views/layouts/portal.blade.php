@@ -121,6 +121,28 @@
                 </div>
             @endcan
 
+            @canany(['view-monthly-manage', 'view-monthly-entry'])
+                <div class="space-y-1">
+                    <p x-show="!collapsed" class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Monthly Collection</p>
+                    @can('view-monthly-manage')
+                        <a href="{{ route('monthly.manage') }}"
+                           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('monthly.manage') ? 'bg-kanivu-700 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100' }}"
+                           title="Manage & Approvals">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <span x-show="!collapsed">Manage &amp; Approvals</span>
+                        </a>
+                    @endcan
+                    @can('view-monthly-entry')
+                        <a href="{{ route('monthly.entry') }}"
+                           class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition {{ request()->routeIs('monthly.entry') ? 'bg-kanivu-700 text-white shadow-xs' : 'text-slate-700 hover:bg-slate-100' }}"
+                           title="Collection Entry">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <span x-show="!collapsed">Collection Entry</span>
+                        </a>
+                    @endcan
+                </div>
+            @endcanany
+
         @canany(['view-cms', 'view-qr-codes', 'manage-users'])
             <div class="space-y-1">
                 <p x-show="!collapsed" class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Administration</p>

@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FoodSponsorshipController;
 use App\Http\Controllers\MedicineController;
+use App\Http\Controllers\MonthlyCollectionController;
 use App\Http\Controllers\PublicSiteController;
 use App\Http\Controllers\QrPortalController;
 use Illuminate\Support\Facades\Route;
@@ -86,10 +87,21 @@ Route::middleware(['auth', 'role'])->group(function (): void {
         Route::post('/admin/accounting/ledgers', [AccountingController::class, 'storeLedger'])->name('accounting.ledgers.store');
         Route::post('/admin/accounting/transactions', [AccountingController::class, 'storeTransaction'])->name('accounting.transactions.store');
         Route::delete('/admin/accounting/transactions/{transaction}', [AccountingController::class, 'destroyTransaction'])->name('accounting.transactions.destroy');
-        Route::post('/admin/accounting/monthly-donors', [AccountingController::class, 'storeMonthlyDonor'])->name('accounting.monthly-donors.store');
-        Route::patch('/admin/accounting/monthly-donors/{donor}', [AccountingController::class, 'updateMonthlyDonor'])->name('accounting.monthly-donors.update');
-        Route::post('/admin/accounting/monthly-collections/{collection}/save', [AccountingController::class, 'saveMonthlyCollection'])->name('accounting.monthly-collections.save');
-        Route::post('/admin/accounting/monthly-collections/{collection}/verify', [AccountingController::class, 'verifyMonthlyCollection'])->name('accounting.monthly-collections.verify');
+    });
+
+    Route::get('/admin/monthly-collections/manage', [MonthlyCollectionController::class, 'manage'])
+        ->can('view-monthly-manage')
+        ->name('monthly.manage');
+    Route::get('/admin/monthly-collections/entry', [MonthlyCollectionController::class, 'entry'])
+        ->can('view-monthly-entry')
+        ->name('monthly.entry');
+    Route::middleware('can:manage-monthly-manage')->group(function (): void {
+        Route::post('/admin/monthly-collections/donors', [MonthlyCollectionController::class, 'storeDonor'])->name('monthly.donors.store');
+        Route::patch('/admin/monthly-collections/donors/{donor}', [MonthlyCollectionController::class, 'updateDonor'])->name('monthly.donors.update');
+        Route::post('/admin/monthly-collections/{collection}/verify', [MonthlyCollectionController::class, 'verify'])->name('monthly.collections.verify');
+    });
+    Route::middleware('can:manage-monthly-entry')->group(function (): void {
+        Route::post('/admin/monthly-collections/{collection}/save', [MonthlyCollectionController::class, 'saveCollection'])->name('monthly.collections.save');
     });
 
     // Website CMS & Inquiries
