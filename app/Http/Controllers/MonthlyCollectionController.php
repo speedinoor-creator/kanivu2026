@@ -38,7 +38,11 @@ class MonthlyCollectionController extends Controller
 
         return view('monthly-collection.entry', [
             'month' => $month,
-            'collections' => MonthlyCollection::with('donor')->where('collection_month', $month)->orderBy('due_date')->get(),
+            'collections' => MonthlyCollection::with('donor')
+                ->where('collection_month', $month)
+                ->whereIn('status', ['pending', 'collected'])
+                ->orderBy('due_date')
+                ->get(),
             'summary' => $this->summary($month),
         ]);
     }
