@@ -27,7 +27,10 @@
         <div class="xl:col-span-4 bg-white rounded-2xl border border-slate-200 overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-100"><h2 class="font-extrabold text-slate-900">Recurring Monthly Donors</h2></div>
             <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-4 py-3 text-left">Donor</th><th class="px-4 py-3 text-right">Amount / Day</th><th class="px-4 py-3 text-right">Edit</th></tr></thead><tbody class="divide-y divide-slate-100">
-            @forelse ($donors as $donor)
+            @if ($donors->isEmpty())
+                <tr><td colspan="3" class="px-4 py-8 text-center text-slate-500">No monthly donors added.</td></tr>
+            @else
+                @foreach ($donors as $donor)
                 <tr>
                     <td class="px-4 py-3">
                         <div class="font-bold {{ $donor->is_active ? 'text-slate-900' : 'text-slate-400' }}">{{ $donor->name }}</div>
@@ -43,16 +46,18 @@
                         @endcan
                     </td>
                 </tr>
-            @empty
-                <tr><td colspan="3" class="px-4 py-8 text-center text-slate-500">No monthly donors added.</td></tr>
-            @endforelse
+                @endforeach
+            @endif
             </tbody></table></div>
         </div>
 
         <div class="xl:col-span-8 bg-white rounded-2xl border border-slate-200 overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-100"><h2 class="font-extrabold text-slate-900">Monthly Collections — {{ $month }}</h2></div>
             <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-4 py-3 text-left">Donor</th><th class="px-4 py-3 text-right">Expected</th><th class="px-4 py-3 text-right">Collected</th><th class="px-4 py-3 text-center">Status</th><th class="px-4 py-3 text-right">Action</th></tr></thead><tbody class="divide-y divide-slate-100">
-            @forelse ($collections as $collection)
+            @if ($collections->isEmpty())
+                <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">No collections found.</td></tr>
+            @else
+                @foreach ($collections as $collection)
                 <tr>
                     <td class="px-4 py-3">
                         <div class="font-bold text-slate-900">{{ $collection->donor->name }}</div>
@@ -74,9 +79,8 @@
                         @endif
                     </td>
                 </tr>
-            @empty
-                <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">No collections found.</td></tr>
-            @endforelse
+                @endforeach
+            @endif
             </tbody></table></div>
         </div>
     </div>
