@@ -28,7 +28,21 @@
             <div class="px-5 py-4 border-b border-slate-100"><h2 class="font-extrabold text-slate-900">Recurring Monthly Donors</h2></div>
             <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-4 py-3 text-left">Donor</th><th class="px-4 py-3 text-right">Amount / Day</th><th class="px-4 py-3 text-right">Edit</th></tr></thead><tbody class="divide-y divide-slate-100">
             @forelse ($donors as $donor)
-                <tr><td class="px-4 py-3"><div class="font-bold {{ $donor->is_active ? 'text-slate-900' : 'text-slate-400' }}">{{ $donor->name }}</div><div class="text-xs text-slate-500">{{ $donor->phone ?: 'No phone' }} · {{ $donor->is_active ? 'Active' : 'Inactive' }}</div></td><td class="px-4 py-3 text-right"><div class="font-bold">{{ \App\Support\Money::format($donor->monthly_amount_paise) }}</div><div class="text-xs text-slate-500">Day {{ $donor->collection_day }}</div></td><td class="px-4 py-3 text-right">@can('manage-monthly-manage')<button type="button" data-edit-donor data-name="{{ e($donor->name) }}" data-phone="{{ e($donor->phone) }}" data-amount="{{ \App\Support\Money::toDecimal($donor->monthly_amount_paise) }}" data-day="{{ $donor->collection_day }}" data-notes="{{ e($donor->notes) }}" data-active="{{ $donor->is_active ? '1' : '0' }}" data-action="{{ route('monthly.donors.update', $donor) }}" class="text-xs font-bold text-kanivu-700">Edit</button>@endcan</td></tr>
+                <tr>
+                    <td class="px-4 py-3">
+                        <div class="font-bold {{ $donor->is_active ? 'text-slate-900' : 'text-slate-400' }}">{{ $donor->name }}</div>
+                        <div class="text-xs text-slate-500">{{ $donor->phone ?: 'No phone' }} · {{ $donor->is_active ? 'Active' : 'Inactive' }}</div>
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                        <div class="font-bold">{{ \App\Support\Money::format($donor->monthly_amount_paise) }}</div>
+                        <div class="text-xs text-slate-500">Day {{ $donor->collection_day }}</div>
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                        @can('manage-monthly-manage')
+                            <button type="button" data-edit-donor data-name="{{ e($donor->name) }}" data-phone="{{ e($donor->phone) }}" data-amount="{{ \App\Support\Money::toDecimal($donor->monthly_amount_paise) }}" data-day="{{ $donor->collection_day }}" data-notes="{{ e($donor->notes) }}" data-active="{{ $donor->is_active ? '1' : '0' }}" data-action="{{ route('monthly.donors.update', $donor) }}" class="text-xs font-bold text-kanivu-700">Edit</button>
+                        @endcan
+                    </td>
+                </tr>
             @empty
                 <tr><td colspan="3" class="px-4 py-8 text-center text-slate-500">No monthly donors added.</td></tr>
             @endforelse
@@ -39,7 +53,27 @@
             <div class="px-5 py-4 border-b border-slate-100"><h2 class="font-extrabold text-slate-900">Monthly Collections — {{ $month }}</h2></div>
             <div class="overflow-x-auto"><table class="w-full text-sm"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-4 py-3 text-left">Donor</th><th class="px-4 py-3 text-right">Expected</th><th class="px-4 py-3 text-right">Collected</th><th class="px-4 py-3 text-center">Status</th><th class="px-4 py-3 text-right">Action</th></tr></thead><tbody class="divide-y divide-slate-100">
             @forelse ($collections as $collection)
-                <tr><td class="px-4 py-3"><div class="font-bold text-slate-900">{{ $collection->donor->name }}</div><div class="text-xs text-slate-500">Due {{ $collection->due_date->format('d M Y') }}</div></td><td class="px-4 py-3 text-right">{{ \App\Support\Money::format($collection->expected_amount_paise) }}</td><td class="px-4 py-3 text-right font-bold text-emerald-700">{{ $collection->collected_amount_paise ? \App\Support\Money::format($collection->collected_amount_paise) : '—' }}</td><td class="px-4 py-3 text-center"><span class="inline-flex rounded-full px-2 py-1 text-[10px] font-bold uppercase {{ $collection->status === 'verified' ? 'bg-emerald-100 text-emerald-700' : ($collection->status === 'collected' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700') }}">{{ $collection->status }}</span></td><td class="px-4 py-3 text-right">@if($collection->status === 'collected')@can('manage-monthly-manage')<form method="POST" action="{{ route('monthly.collections.verify', $collection) }}" onsubmit="return confirm('Verify this collection and post it to the ledger?')" class="inline">@csrf<button type="submit" class="text-xs font-bold text-emerald-700">Verify &amp; Post</button></form>@endcan@endif</td></tr>
+                <tr>
+                    <td class="px-4 py-3">
+                        <div class="font-bold text-slate-900">{{ $collection->donor->name }}</div>
+                        <div class="text-xs text-slate-500">Due {{ $collection->due_date->format('d M Y') }}</div>
+                    </td>
+                    <td class="px-4 py-3 text-right">{{ \App\Support\Money::format($collection->expected_amount_paise) }}</td>
+                    <td class="px-4 py-3 text-right font-bold text-emerald-700">{{ $collection->collected_amount_paise ? \App\Support\Money::format($collection->collected_amount_paise) : '—' }}</td>
+                    <td class="px-4 py-3 text-center">
+                        <span class="inline-flex rounded-full px-2 py-1 text-[10px] font-bold uppercase {{ $collection->status === 'verified' ? 'bg-emerald-100 text-emerald-700' : ($collection->status === 'collected' ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700') }}">{{ $collection->status }}</span>
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                        @if ($collection->status === 'collected')
+                            @can('manage-monthly-manage')
+                                <form method="POST" action="{{ route('monthly.collections.verify', $collection) }}" onsubmit="return confirm('Verify this collection and post it to the ledger?')" class="inline">
+                                    @csrf
+                                    <button type="submit" class="text-xs font-bold text-emerald-700">Verify &amp; Post</button>
+                                </form>
+                            @endcan
+                        @endif
+                    </td>
+                </tr>
             @empty
                 <tr><td colspan="5" class="px-4 py-10 text-center text-slate-500">No collections found.</td></tr>
             @endforelse
