@@ -20,7 +20,9 @@ Vite 8 + Tailwind CSS 4; Alpine.js 3 for Blade interactions.
 - Medicine/Resident Care: `/admin/meds`, `/qr/meds`, `/meds/*` — `app/Http/Controllers/MedicineController.php`
 - Medicine schedules use one nullable `dosage` column per slot; Add Slot copies the previous slot's time, dosage, and food relation.
 - Accounting: `/admin/accounting` — `app/Http/Controllers/AccountingController.php`
-- Accounting is organized into three responsive tabs: `Ledger`, `Transactions`, and `Reports`.
+- Accounting is organized into four responsive tabs: `Ledger`, `Transactions`, `Monthly Collection`, and `Reports`.
+- Monthly Collection: recurring donors are stored in `monthly_donors`; monthly due/collection rows are stored in `monthly_collections`.
+- Monthly Collection routes use `app/Http/Controllers/AccountingController.php` and remain protected by `view-accounting` / `manage-accounting`; verified rows may only be edited by the `admin` role.
 - CMS: `/admin/cms` — `app/Http/Controllers/Admin/CmsController.php`
 - Users: `/admin/users`, `/admin/roles` — `app/Http/Controllers/Admin/UserController.php`, `app/Http/Controllers/Admin/PortalRoleController.php`
 - User assignment uses only `admin` and administrator-created `portal_roles`; `admin` retains full access.

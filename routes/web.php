@@ -86,6 +86,10 @@ Route::middleware(['auth', 'role'])->group(function (): void {
         Route::post('/admin/accounting/ledgers', [AccountingController::class, 'storeLedger'])->name('accounting.ledgers.store');
         Route::post('/admin/accounting/transactions', [AccountingController::class, 'storeTransaction'])->name('accounting.transactions.store');
         Route::delete('/admin/accounting/transactions/{transaction}', [AccountingController::class, 'destroyTransaction'])->name('accounting.transactions.destroy');
+        Route::post('/admin/accounting/monthly-donors', [AccountingController::class, 'storeMonthlyDonor'])->name('accounting.monthly-donors.store');
+        Route::patch('/admin/accounting/monthly-donors/{donor}', [AccountingController::class, 'updateMonthlyDonor'])->name('accounting.monthly-donors.update');
+        Route::post('/admin/accounting/monthly-collections/{collection}/save', [AccountingController::class, 'saveMonthlyCollection'])->name('accounting.monthly-collections.save');
+        Route::post('/admin/accounting/monthly-collections/{collection}/verify', [AccountingController::class, 'verifyMonthlyCollection'])->name('accounting.monthly-collections.verify');
     });
 
     // Website CMS & Inquiries
